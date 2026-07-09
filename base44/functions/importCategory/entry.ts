@@ -336,6 +336,12 @@ Deno.serve(async (req) => {
 
     for (const card of targets) {
       try {
+        // Early dedup: skip the detail-page fetch entirely when the listing-page
+        // container_id is already in the DB (major speedup for tag/overlap imports).
+        if (card.containerId && dbSet.has(card.containerId)) {
+          previews.push({ skipped: true, url: card.url, containerId: card.containerId, reason: 'already in DB (early)' });
+          continue;
+        }
         let det = { title: '', shortHtml: '', shortText: '', longHtml: '', longText: '', images: [], price: 0, containerId: '', tags: [], sizeNum: '', specs: {} };
         const r = await fetch(card.url, { headers: { 'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': 'en-US,en;q=0.9' } });
         if (r.ok) { const dhtml = await r.text(); det = parseDetail(dhtml); }
