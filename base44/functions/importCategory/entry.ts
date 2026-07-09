@@ -49,6 +49,7 @@ function inferType(title, tags) {
   const n = (title || '').toLowerCase();
   const parts = [];
   if (n.includes('high cube') || n.includes('9.5') || n.includes("9'5") || tags.includes('high-cube')) parts.push('High Cube');
+  if (n.includes('reefer') || n.includes('refriger')) parts.push('Reefer');
   if (n.includes('open side') || n.includes('side door')) parts.push('Open Side');
   if (n.includes('open top')) parts.push('Open Top');
   if (n.includes('double door')) parts.push('Double Door');
@@ -83,6 +84,7 @@ function buildFeatures(title, tags, bullets) {
   else f.add("Standard Height (8.5' Tall)");
   if (cond === 'New') f.add('One-Trip (New) Condition');
   else if (cond === 'Used') f.add('Used — Wind & Watertight');
+  if (type.includes('Reefer')) f.add('Reefer (Refrigerated) Unit');
   if (type.includes('Open Side')) f.add('Open Side Doors');
   if (type.includes('Open Top')) f.add('Open Top Configuration');
   if (type.includes('Double Door')) f.add('Double Doors (Both Ends)');
