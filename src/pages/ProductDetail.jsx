@@ -123,7 +123,6 @@ export default function ProductDetail() {
           <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="space-y-3">
             <ProductGallery product={product} badges={badges} />
             <ProductDownloads product={product} specGroups={specGroups} warranty={warranty} description={description} />
-            <ProductShareWishlist product={product} />
           </motion.div>
 
           <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="lg:sticky lg:top-28 lg:self-start space-y-5">
@@ -135,7 +134,8 @@ export default function ProductDetail() {
             <ProductInfoPanel product={product} />
           </motion.div>
 
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="lg:col-start-1">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="lg:col-start-1 space-y-3">
+            <ProductShareWishlist product={product} />
             <ProductDeliveryInfo product={product} zipCode={zipCode} />
           </motion.div>
         </div>
