@@ -55,11 +55,11 @@ export default function PaymentMethodSelector({ value, onChange }) {
               <span className="font-heading font-bold text-sm text-outback-charcoal">Credit / Debit Card</span>
             </div>
             <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">Visa, Mastercard, American Express & Discover.</p>
-            <div className="flex gap-1.5 mt-2.5">
-              <div className="h-6 w-[42px] rounded border border-outback-charcoal/15 bg-white overflow-hidden px-1"><VisaLogo /></div>
-              <div className="h-6 w-[42px] rounded border border-outback-charcoal/15 bg-white overflow-hidden px-1"><MastercardLogo /></div>
-              <div className="h-6 w-[42px] rounded border border-outback-charcoal/15 bg-white overflow-hidden px-1"><AmexLogo /></div>
-              <div className="h-6 w-[42px] rounded border border-outback-charcoal/15 bg-white overflow-hidden px-1"><DiscoverLogo /></div>
+            <div className="flex gap-2 mt-2.5">
+              <div className="h-8 w-[56px] rounded-md border border-outback-charcoal/15 bg-white overflow-hidden flex items-center justify-center p-1 shadow-sm"><VisaLogo className="w-full h-full" /></div>
+              <div className="h-8 w-[56px] rounded-md border border-outback-charcoal/15 bg-white overflow-hidden flex items-center justify-center p-1 shadow-sm"><MastercardLogo className="w-full h-full" /></div>
+              <div className="h-8 w-[56px] rounded-md border border-outback-charcoal/15 bg-white overflow-hidden flex items-center justify-center p-1 shadow-sm"><AmexLogo className="w-full h-full" /></div>
+              <div className="h-8 w-[56px] rounded-md border border-outback-charcoal/15 bg-white overflow-hidden flex items-center justify-center p-1 shadow-sm"><DiscoverLogo className="w-full h-full" /></div>
             </div>
             {value === 'card' && (
               <div className="flex items-start gap-2 mt-3 bg-outback-concrete rounded-lg p-3 text-xs text-muted-foreground leading-relaxed">
