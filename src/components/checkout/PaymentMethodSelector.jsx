@@ -25,9 +25,9 @@ export default function PaymentMethodSelector({ value, onChange }) {
               <span className="bg-[#FFD500] text-black text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wide">Recommended</span>
             </div>
             <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">Transfer funds directly from your bank account via wire or ACH. Ideal for high-value container orders — no card processing limits, and you keep full control of the payment.</p>
-            <div className="flex gap-1.5 mt-2.5">
-              <div className="h-6 w-[42px] rounded border border-outback-charcoal/15 overflow-hidden"><BankMethodLogo label="ACH" /></div>
-              <div className="h-6 w-[42px] rounded border border-outback-charcoal/15 overflow-hidden"><BankMethodLogo label="WIRE" /></div>
+            <div className="flex gap-2 mt-2.5">
+              <div className="h-8 w-[56px] rounded-md border border-outback-charcoal/15 overflow-hidden shadow-sm"><BankMethodLogo label="ACH" className="w-full h-full" /></div>
+              <div className="h-8 w-[56px] rounded-md border border-outback-charcoal/15 overflow-hidden shadow-sm"><BankMethodLogo label="WIRE" className="w-full h-full" /></div>
             </div>
             {value === 'bank_wire' && (
               <div className="flex items-start gap-2 mt-3 bg-outback-concrete rounded-lg p-3 text-xs text-muted-foreground leading-relaxed">

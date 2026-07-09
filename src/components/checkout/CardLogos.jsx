@@ -1,77 +1,83 @@
 import React from 'react';
 
-// Clean, brand-accurate SVG marks for payment methods. Each logo is self-
-// contained (no external assets) so nothing ever shows broken or placeholder.
+// Premium, brand-accurate payment marks rendered as self-contained SVGs.
+// Each mark fills its container (w-full h-full) so the wrapper controls sizing.
 
 export function VisaLogo({ className = '' }) {
   return (
-    <svg viewBox="0 0 48 16" className={className} role="img" aria-label="Visa" preserveAspectRatio="xMidYMid meet">
-      <rect width="48" height="16" rx="2" fill="#fff" />
-      <text x="24" y="12" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontWeight="700" fontStyle="italic" fontSize="9" fill="#1A1F71" letterSpacing="0.5">VISA</text>
+    <svg viewBox="0 0 64 24" className={`w-full h-full ${className}`} role="img" aria-label="Visa" preserveAspectRatio="xMidYMid meet">
+      <rect width="64" height="24" rx="3" fill="#fff" />
+      <text x="32" y="17" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontWeight="900" fontStyle="italic" fontSize="14" fill="#1A1F71" letterSpacing="0.5">VISA</text>
     </svg>
   );
 }
 
 export function MastercardLogo({ className = '' }) {
   return (
-    <svg viewBox="0 0 48 16" className={className} role="img" aria-label="Mastercard" preserveAspectRatio="xMidYMid meet">
-      <rect width="48" height="16" rx="2" fill="#fff" />
-      <circle cx="20" cy="8" r="5" fill="#EB001B" />
-      <circle cx="28" cy="8" r="5" fill="#F79E1B" />
-      <path d="M24 4.2a5 5 0 0 1 0 7.6 5 5 0 0 1 0-7.6z" fill="#FF5F00" />
+    <svg viewBox="0 0 64 24" className={`w-full h-full ${className}`} role="img" aria-label="Mastercard" preserveAspectRatio="xMidYMid meet">
+      <rect width="64" height="24" rx="3" fill="#fff" />
+      <circle cx="27" cy="12" r="7" fill="#EB001B" />
+      <circle cx="37" cy="12" r="7" fill="#F79E1B" />
+      <path d="M32 6.3a7 7 0 0 1 0 11.4 7 7 0 0 1 0-11.4z" fill="#FF5F00" />
     </svg>
   );
 }
 
 export function AmexLogo({ className = '' }) {
   return (
-    <svg viewBox="0 0 48 16" className={className} role="img" aria-label="American Express" preserveAspectRatio="xMidYMid meet">
-      <rect width="48" height="16" rx="2" fill="#2E77BB" />
-      <text x="24" y="11" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontWeight="700" fontSize="5.5" fill="#fff" letterSpacing="0.3">AMEX</text>
+    <svg viewBox="0 0 64 24" className={`w-full h-full ${className}`} role="img" aria-label="American Express" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="amex-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#2E77BB" />
+          <stop offset="1" stopColor="#1F5C99" />
+        </linearGradient>
+      </defs>
+      <rect width="64" height="24" rx="3" fill="url(#amex-grad)" />
+      <text x="32" y="16" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontWeight="800" fontSize="8" fill="#fff" letterSpacing="0.6">AMEX</text>
     </svg>
   );
 }
 
 export function DiscoverLogo({ className = '' }) {
   return (
-    <svg viewBox="0 0 48 16" className={className} role="img" aria-label="Discover" preserveAspectRatio="xMidYMid meet">
-      <rect width="48" height="16" rx="2" fill="#fff" />
-      <circle cx="38" cy="8" r="5" fill="#F68121" opacity="0.9" />
-      <text x="20" y="11" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontWeight="700" fontSize="5" fill="#111" letterSpacing="0.2">DISCOVER</text>
+    <svg viewBox="0 0 64 24" className={`w-full h-full ${className}`} role="img" aria-label="Discover" preserveAspectRatio="xMidYMid meet">
+      <rect width="64" height="24" rx="3" fill="#fff" />
+      <circle cx="50" cy="12" r="7" fill="#F68121" opacity="0.92" />
+      <text x="26" y="16" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontWeight="800" fontSize="7" fill="#111" letterSpacing="0.3">DISCOVER</text>
     </svg>
   );
 }
 
-// ACH / Wire / Bank Transfer — clean professional bank-style marks
+// ACH / Wire / Bank Transfer — premium bank-style mark (Outback charcoal + yellow).
 export function BankMethodLogo({ label, className = '' }) {
   return (
-    <svg viewBox="0 0 48 16" className={className} role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
-      <rect width="48" height="16" rx="2" fill="#151515" />
+    <svg viewBox="0 0 64 24" className={`w-full h-full ${className}`} role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
+      <rect width="64" height="24" rx="3" fill="#151515" />
       <g fill="#FFD500">
-        <path d="M6 6 L10 3 L14 6 L13 6.6 L10 4.3 L7 6.6 Z" />
-        <rect x="6.5" y="7" width="7" height="0.7" />
-        <rect x="6.5" y="8.2" width="7" height="0.7" />
-        <rect x="6.5" y="10.4" width="7" height="0.8" />
+        <path d="M13 9 L19 5 L25 9 L24 10 L19 6.6 L14 10 Z" />
+        <rect x="14.5" y="10.6" width="9" height="0.9" />
+        <rect x="14.5" y="12.2" width="9" height="0.9" />
+        <rect x="14.5" y="15.2" width="9" height="1.1" />
       </g>
-      <text x="30" y="11" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontWeight="700" fontSize="5" fill="#fff" letterSpacing="0.3">{label.toUpperCase()}</text>
+      <text x="44" y="16" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontWeight="800" fontSize="7.5" fill="#fff" letterSpacing="0.4">{label.toUpperCase()}</text>
     </svg>
   );
 }
 
 export default function CardLogos({ methods = ['visa', 'mastercard', 'amex', 'discover'], className = '' }) {
   const map = {
-    visa: <VisaLogo />,
-    mastercard: <MastercardLogo />,
-    amex: <AmexLogo />,
-    discover: <DiscoverLogo />,
-    ach: <BankMethodLogo label="ACH" />,
-    wire: <BankMethodLogo label="WIRE" />,
-    bank: <BankMethodLogo label="BANK" />,
+    visa: <VisaLogo className="w-full h-full" />,
+    mastercard: <MastercardLogo className="w-full h-full" />,
+    amex: <AmexLogo className="w-full h-full" />,
+    discover: <DiscoverLogo className="w-full h-full" />,
+    ach: <BankMethodLogo label="ACH" className="w-full h-full" />,
+    wire: <BankMethodLogo label="WIRE" className="w-full h-full" />,
+    bank: <BankMethodLogo label="BANK" className="w-full h-full" />,
   };
   return (
-    <div className={`flex items-center gap-1.5 flex-wrap ${className}`}>
+    <div className={`flex items-center gap-2 flex-wrap ${className}`}>
       {methods.map(m => (
-        <div key={m} className="h-6 w-[42px] rounded border border-outback-charcoal/15 bg-white overflow-hidden flex items-center justify-center px-1 shadow-sm">
+        <div key={m} className="h-8 w-[56px] rounded-md border border-outback-charcoal/15 bg-white overflow-hidden flex items-center justify-center p-1 shadow-sm">
           {map[m]}
         </div>
       ))}

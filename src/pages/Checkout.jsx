@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRight, Check, Truck, MapPin, ArrowLeft, Shield, Clock, Wrench, Tag } from 'lucide-react';
 import { useCart } from '@/lib/cartStore';
@@ -31,6 +31,8 @@ export default function Checkout() {
     country: 'US', address: '', city: '', state: '', zip: '',
     paymentMethod: 'bank_wire',
   });
+
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }); }, [step]);
 
   const update = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
 

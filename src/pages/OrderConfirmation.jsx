@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle, Truck, FileText, ArrowRight, Phone, ShieldCheck, Loader2, Download, AlertCircle, Clock, CreditCard, Landmark } from 'lucide-react';
+import { CheckCircle, Truck, ArrowRight, Phone, Clock, CreditCard, Landmark } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { buildOrderDocuments, uploadOrderDocuments, sendDocumentationEmail } from '@/utils/orderDocuments';
-import { triggerFileDownload } from '@/utils/fileDownload';
 import { getPaymentSettings } from '@/utils/paymentSettings';
-import PurchaseDocsBanner from '@/components/shared/PurchaseDocsBanner';
 import BankDetails from '@/components/checkout/BankDetails';
 
 export default function OrderConfirmation() {
@@ -89,45 +87,6 @@ export default function OrderConfirmation() {
             {isBank ? <Landmark className="w-4 h-4 text-outback-red" /> : <CreditCard className="w-4 h-4 text-outback-red" />}
             <span>Payment via {isBank ? 'Bank Wire / ACH' : 'Credit / Debit Card'} — order is <strong className="text-outback-charcoal">On Hold</strong> until payment is confirmed, then moves to <strong className="text-outback-charcoal">Processing</strong>.</span>
           </div>
-        </div>
-
-        {/* Documentation panel */}
-        <div className="rounded-xl border border-outback-charcoal/10 overflow-hidden mb-4">
-          <div className="bg-outback-concrete p-6">
-            <div className="flex items-center gap-2 mb-3">
-              <ShieldCheck className="w-5 h-5 text-outback-red" />
-              <h2 className="font-heading font-bold text-sm uppercase text-outback-charcoal">Certification &amp; Inspection Documentation</h2>
-            </div>
-            {docStatus === 'preparing' && (
-              <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                <Loader2 className="w-4 h-4 text-outback-red animate-spin" /> Generating your product-specific, verified PDF documents…
-              </div>
-            )}
-            {docStatus === 'sent' && (
-              <>
-                <p className="text-xs text-muted-foreground mb-4">Your documents have been generated and emailed. Download them below.</p>
-                <div className="space-y-2">
-                  {docLinks.map((d, i) => (
-                    <button key={i} onClick={() => triggerFileDownload(d.url, d.filename)} className="w-full flex items-center gap-3 bg-white rounded-lg px-4 py-2.5 border border-outback-charcoal/10 hover:border-outback-red/40 transition-colors text-left">
-                      <FileText className="w-4 h-4 text-outback-red shrink-0" />
-                      <span className="text-sm text-outback-charcoal flex-1 min-w-0">
-                        <span className="font-medium truncate block">{d.productName}</span>
-                        <span className="text-xs text-muted-foreground">{d.name}</span>
-                      </span>
-                      <Download className="w-4 h-4 text-muted-foreground shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            {docStatus === 'error' && (
-              <div className="flex items-start gap-2 text-xs text-muted-foreground">
-                <AlertCircle className="w-4 h-4 text-outback-red shrink-0 mt-0.5" />
-                <span>Your documentation will be prepared and emailed by our team shortly. For immediate access, contact us at <a href="tel:+18001234567" className="text-outback-red font-medium">1-800-123-4567</a>.</span>
-              </div>
-            )}
-          </div>
-          <PurchaseDocsBanner compact />
         </div>
 
         {/* Payment section — method specific */}
