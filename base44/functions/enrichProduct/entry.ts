@@ -59,9 +59,8 @@ function genSku(p, set) {
   return sku;
 }
 
-const BAD_KW = ['detail', 'close-up', 'closeup', 'diagram', 'schematic', 'floor-plan', 'floorplan', 'drawing', 'label', 'logo', 'spec-sheet', 'specsheet', 'datasheet', 'chart', 'icon', 'texture', 'weld', 'hinge', 'lock', 'vent', 'blueprint', 'side-20', 'highcube-1', 'highcube-2', '20-standard', '40-standard', 'dimension', 'measurement', 'size-chart', 'cross-section', 'plan', 'spec'];
-const GOOD_KW = ['hero', 'main', 'front', 'exterior', 'full', 'yard', 'port', 'overview', 'whole', 'complete', 'angle'];
-const PAGE_CHROME_KW = ['koala', 'area-of-service', 'delivery', 'offground', 'tocabtoback', 'logo', 'icon', 'marker', 'favicon', 'avatar', 'badge', 'payment', 'credit-card', 'trust'];
+const BAD_KW = ['detail', 'close-up', 'closeup', 'diagram', 'schematic', 'floor-plan', 'floorplan', 'drawing', 'label', 'logo', 'spec-sheet', 'specsheet', 'datasheet', 'chart', 'icon', 'texture', 'weld', 'hinge', 'lock', 'vent', 'blueprint'];
+const GOOD_KW = ['hero', 'main', 'front', 'side', 'exterior', 'full', 'yard', 'port', 'overview', 'whole', 'complete', 'angle'];
 
 function selectFeatured(p) {
   const images = (p.images || []).filter(url => {
