@@ -43,6 +43,7 @@ function inferKind(title, tags) {
   if (n.includes('pool') || n.includes('swim')) return 'pool';
   if (n.includes('office') || n.includes('canteen') || n.includes('cabin office')) return 'office';
   if (n.includes('bar') || n.includes('kitchen')) return 'commercial';
+  if (n.includes('reefer') || n.includes('refriger')) return 'reefer';
   return 'home';
 }
 function inferType(title, tags) {
@@ -56,6 +57,7 @@ function inferType(title, tags) {
   if (n.includes('luxury') || n.includes('premium')) parts.push('Luxury Home');
   if (n.includes('tiny') || n.includes('turnkey')) parts.push('Tiny Home');
   if (n.includes('adu') || t.includes('adu')) parts.push('ADU');
+  if (n.includes('reefer') || n.includes('refriger')) parts.unshift('Reefer');
   if (n.includes('pool') || n.includes('swim')) parts.unshift('Swimming Pool');
   if (n.includes('high cube') || n.includes('9.5')) parts.push('High Cube');
   if (parts.length === 0) parts.push('Container Home');
@@ -95,6 +97,19 @@ function buildFeatures(description, title) {
   }
   // Fallback inferred features
   if (f.size === 0) {
+    if (n.includes('reefer') || n.includes('refriger')) {
+      f.add('Reefer (Refrigerated) Unit');
+      f.add('Temperature-Controlled Storage');
+      f.add('Insulated Steel Construction');
+      f.add('Refrigeration Compressor System');
+      f.add('Corten Steel Construction');
+      f.add('Marine Plywood / T-Bar Floor');
+      f.add('Wind & Watertight');
+      f.add('Double Doors (Both Ends)');
+      if (description.toLowerCase().includes('high cube') || n.includes('high cube')) f.add("High Cube (9.5' Tall)");
+      if (n.includes('used')) f.add('Used — Wind & Watertight');
+      else f.add('One-Trip (New) Condition');
+    }
     if (n.includes('pool') || n.includes('swim')) {
       f.add('Corten Steel Construction', 'Internal Liner System', 'Filtration System Included', 'Pool Pump & Equipment', 'Stairs / Entry Ladder', 'Rust-Resistant Coating');
       if (description.toLowerCase().includes('glass')) f.add('Glass Viewing Window');
@@ -115,6 +130,25 @@ function buildFeatures(description, title) {
 }
 
 function buildSpecifications(description, size, type) {
+  const isReefer = (type || '').toLowerCase().includes('reefer');
+  if (isReefer) {
+    const spec = {
+      size: size,
+      construction: 'Corten Steel Refrigerated Container (Reefer)',
+      insulation: 'Polyurethane Foam Insulation',
+      floor_type: 'T-Bar Aluminum Floor',
+      refrigeration_unit: 'Carrier / Thermo King',
+    };
+    const extM = description.match(/External Dimensions[^:]*:\s*([\d,.]+)\s*x\s*([\d,.]+)\s*x\s*([\d,.]+)\s*mm/i);
+    if (extM) spec.external_dimensions_mm = `${extM[1]} x ${extM[2]} x ${extM[3]} mm`;
+    const intM = description.match(/Internal Dimensions[^:]*:\s*([\d,.]+)\s*x\s*([\d,.]+)\s*x\s*([\d,.]+)\s*mm/i);
+    if (intM) spec.internal_dimensions_mm = `${intM[1]} x ${intM[2]} x ${intM[3]} mm`;
+    const volM = description.match(/Volume:\s*([\d.]+)\s*m/i);
+    if (volM) spec.volume = `${volM[1]} m³`;
+    const wtM = description.match(/Tare Weight:\s*([\d,.]+)\s*kg/i);
+    if (wtM) spec.tare_weight = `${wtM[1]} kgs`;
+    return spec;
+  }
   const spec = {
     size: size,
     construction: 'One-Trip Corten Steel Shipping Container',
@@ -397,7 +431,7 @@ Deno.serve(async (req) => {
           specifications: specs,
           dimensions: { length: size, width: '8ft', height: type.toLowerCase().includes('high cube') ? '9.5ft' : '8.5ft' },
           weight: '',
-          applications: kind === 'pool' ? ['Swimming Pool', 'Backyard Pool', 'Above-Ground Pool', 'Plunge Pool', 'Events'] : kind === 'office' ? ['Office', 'Workspace', 'Canteen', 'Break Room', 'Site Office'] : kind === 'commercial' ? ['Bar', 'Restaurant', 'Events', 'Festivals', 'Hospitality'] : ['Residential', 'Airbnb', 'ADU', 'Guest House', 'Vacation Home', 'Home Office'],
+          applications: kind === 'pool' ? ['Swimming Pool', 'Backyard Pool', 'Above-Ground Pool', 'Plunge Pool', 'Events'] : kind === 'office' ? ['Office', 'Workspace', 'Canteen', 'Break Room', 'Site Office'] : kind === 'commercial' ? ['Bar', 'Restaurant', 'Events', 'Festivals', 'Hospitality'] : kind === 'reefer' ? ['Cold Storage', 'Food & Beverage Transport', 'Pharmaceuticals', 'Temperature-Sensitive Cargo', 'Commercial Refrigeration'] : ['Residential', 'Airbnb', 'ADU', 'Guest House', 'Vacation Home', 'Home Office'],
           status: 'active',
           featured: false,
           best_seller: (det.rating >= 4.8 && det.reviewCount >= 5),
