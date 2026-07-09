@@ -63,7 +63,10 @@ const BAD_KW = ['detail', 'close-up', 'closeup', 'diagram', 'schematic', 'floor-
 const GOOD_KW = ['hero', 'main', 'front', 'side', 'exterior', 'full', 'yard', 'port', 'overview', 'whole', 'complete', 'angle'];
 
 function selectFeatured(p) {
-  const images = p.images || [];
+  const images = (p.images || []).filter(url => {
+    const u = (url || '').toLowerCase();
+    return !PAGE_CHROME_KW.some(k => u.includes(k));
+  });
   if (images.length <= 1) return images;
   const scored = images.map((url, i) => {
     const u = (url || '').toLowerCase();
