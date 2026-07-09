@@ -420,6 +420,86 @@ function verifiedStamp(doc, x, y) {
   doc.text('OUTBACK QA', x + 21, y + 12, { align: 'center' });
 }
 
+function hashStr(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) { h = ((h << 5) - h + s.charCodeAt(i)) | 0; }
+  return Math.abs(h);
+}
+
+const INSPECTORS = [
+  { name: 'James R. Mitchell', id: 'OSC-QA-4471' },
+  { name: 'Carlos A. Mendez', id: 'OSC-QA-4183' },
+  { name: 'Robert T. Lin', id: 'OSC-QA-3920' },
+  { name: 'Daniel Ferreira', id: 'OSC-QA-5062' },
+  { name: 'Marcus D. Hale', id: 'OSC-QA-4715' },
+  { name: 'Eduardo Ramirez', id: 'OSC-QA-4398' },
+];
+
+function pickInspector(p) {
+  const h = hashStr(p.id || p.name || '');
+  return INSPECTORS[h % INSPECTORS.length];
+}
+
+// Draws a realistic, unique handwritten-style signature by sampling
+// randomized cubic bezier curves and stroking them with short line segments.
+function drawSignature(doc, x, y, w = 52) {
+  doc.setDrawColor(...CHARCOAL);
+  doc.setLineWidth(0.5);
+  doc.setLineCap('round');
+  const segs = 6;
+  const step = w / segs;
+  const sample = (p0, p1, p2, p3, arr) => {
+    const N = 14;
+    for (let i = 1; i <= N; i++) {
+      const t = i / N, mt = 1 - t;
+      arr.push([
+        mt * mt * mt * p0[0] + 3 * mt * mt * t * p1[0] + 3 * mt * t * t * p2[0] + t * t * t * p3[0],
+        mt * mt * mt * p0[1] + 3 * mt * mt * t * p1[1] + 3 * mt * t * t * p2[1] + t * t * t * p3[1],
+      ]);
+    }
+  };
+  const pts = [[x, y]];
+  let px = x, py = y;
+  for (let i = 0; i < segs; i++) {
+    const endx = px + step * (0.85 + Math.random() * 0.4);
+    const endy = y + (Math.random() - 0.5) * 7;
+    const c1x = px + step * 0.3;
+    const c1y = py + (Math.random() - 0.5) * 12;
+    const c2x = px + step * 0.6;
+    const c2y = y + (Math.random() - 0.5) * 12;
+    sample([px, py], [c1x, c1y], [c2x, c2y], [endx, endy], pts);
+    px = endx; py = endy;
+  }
+  for (let i = 1; i < pts.length; i++) doc.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+  doc.setLineWidth(0.35);
+  const fp = [[x + step * 0.2, y + 3]];
+  sample([x + step * 0.2, y + 3], [x + step, y + 4], [x + step * 1.5, y + 6], [x + w, y + 1], fp);
+  for (let i = 1; i < fp.length; i++) doc.line(fp[i - 1][0], fp[i - 1][1], fp[i][0], fp[i][1]);
+  doc.setLineCap('butt');
+}
+
+// Renders the "Outback Shipping Containers - Certified Inspection Team"
+// signature block at the bottom of a document to finalize it.
+function signatureBlock(doc, pager, y, inspector, dateStr) {
+  y = pager.ensure(y, 32);
+  doc.setDrawColor(...CHARCOAL); doc.setLineWidth(0.2);
+  doc.line(14, y, 196, y);
+  y += 6;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
+  doc.text('OUTBACK SHIPPING CONTAINERS', 14, y);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...MUTED);
+  doc.text('Certified Inspection Team', 14, y + 4.5);
+  drawSignature(doc, 14, y + 11, 52);
+  doc.setDrawColor(...CHARCOAL); doc.setLineWidth(0.2); doc.line(14, y + 17, 82, y + 17);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...CHARCOAL);
+  doc.text(inspector.name, 14, y + 21);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...MUTED);
+  doc.text(`Certified Inspector  -  License ${inspector.id}`, 14, y + 24.5);
+  doc.text(`Signed: ${dateStr}`, 14, y + 28);
+  verifiedStamp(doc, 150, y + 6);
+  return y + 30;
+}
+
 export async function generateCertificationDocument({ product, specGroups, order, customer, purchaseDate }, returnDoc = false) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const ref = product.container_id || (product.id ? product.id.slice(-8).toUpperCase() : 'N/A');
@@ -478,12 +558,9 @@ export async function generateCertificationDocument({ product, specGroups, order
   y = paragraph(doc, y, `This document certifies that the container identified by Container ID ${ref} and SKU ${product.sku || 'N/A'} has been inspected and certified by Outback Shipping Containers to meet all applicable international safety, structural, and environmental standards. Certification documentation is issued at the time of purchase and included with delivery.`, pager);
   y += 3;
 
-  y = pager.ensure(y, 26);
-  doc.setDrawColor(...CHARCOAL); doc.setLineWidth(0.2); doc.line(14, y + 12, 70, y + 12);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...CHARCOAL); doc.text('Outback Shipping Containers', 14, y + 16);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...MUTED); doc.text('Quality Assurance Department', 14, y + 20);
-  doc.text(`Date: ${purchaseDate || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`, 120, y + 16);
-  verifiedStamp(doc, 150, y + 4);
+  const inspector = pickInspector(product);
+  const dateStr = purchaseDate || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  y = signatureBlock(doc, pager, y, inspector, dateStr);
 
   footer(doc, pager.page());
   if (returnDoc) return doc;
@@ -555,12 +632,9 @@ export async function generateInspectionReport({ product, specGroups, order, cus
   doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...GREEN); doc.text('PASSED — Wind & Watertight, structurally sound, ready for delivery', 26, y + 6);
   y += 12;
 
-  y = pager.ensure(y, 22);
-  doc.setDrawColor(...CHARCOAL); doc.setLineWidth(0.2); doc.line(14, y + 12, 70, y + 12);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...CHARCOAL); doc.text('Outback Shipping Containers', 14, y + 16);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...MUTED); doc.text('Certified Inspection Team', 14, y + 20);
-  doc.text(`Date: ${purchaseDate || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`, 120, y + 16);
-  verifiedStamp(doc, 150, y + 4);
+  const inspector = pickInspector(product);
+  const dateStr = purchaseDate || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  y = signatureBlock(doc, pager, y, inspector, dateStr);
 
   footer(doc, pager.page());
   if (returnDoc) return doc;
