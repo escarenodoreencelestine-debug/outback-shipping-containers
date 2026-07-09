@@ -5,12 +5,13 @@ import { useToast } from '@/components/ui/use-toast';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import AdminTable from '@/components/admin/AdminTable';
 import AdminStatusBadge from '@/components/admin/AdminStatusBadge';
+import UploadedDocumentsEditor from '@/components/admin/UploadedDocumentsEditor';
 
 const CATEGORIES = ['20FT Containers', '40FT Containers', 'High Cube', 'Reefer', 'Open Side', 'Double Door', 'Open Top', 'Flat Rack', 'Container Offices', 'Container Homes', 'Container Pools', 'Custom Containers'];
 const CONDITIONS = ['New', 'Used', 'Refurbished', 'Like New'];
 const SIZES = ['10FT', '20FT', '40FT', '45FT', '53FT'];
 
-const EMPTY = { name: '', sku: '', description: '', short_description: '', price: 0, sale_price: null, category: '20FT Containers', condition: 'New', size: '20FT', container_type: '', images: [], features: [], applications: [], status: 'active', featured: false, best_seller: false, new_arrival: false, stock_quantity: 0, warranty: '', delivery_estimate: '' };
+const EMPTY = { name: '', sku: '', description: '', short_description: '', price: 0, sale_price: null, category: '20FT Containers', condition: 'New', size: '20FT', container_type: '', images: [], features: [], applications: [], status: 'active', featured: false, best_seller: false, new_arrival: false, stock_quantity: 0, warranty: '', delivery_estimate: '', uploaded_documents: [] };
 
 export default function AdminProducts() {
   const [products, setProducts] = useState([]);
@@ -37,7 +38,7 @@ export default function AdminProducts() {
   const filtered = search ? products.filter(p => p.name?.toLowerCase().includes(search.toLowerCase()) || p.sku?.toLowerCase().includes(search.toLowerCase())) : products;
 
   const openNew = () => { setForm(EMPTY); setEditing('new'); };
-  const openEdit = (p) => { setForm({ ...EMPTY, ...p, images: p.images || [], features: p.features || [], applications: p.applications || [] }); setEditing(p.id); };
+  const openEdit = (p) => { setForm({ ...EMPTY, ...p, images: p.images || [], features: p.features || [], applications: p.applications || [], uploaded_documents: p.uploaded_documents || [] }); setEditing(p.id); };
   const close = () => { setEditing(null); setForm(EMPTY); setImageInput(''); setFeatureInput(''); setAppInput(''); };
 
   const update = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
@@ -166,6 +167,9 @@ export default function AdminProducts() {
                 <div className="flex gap-2 mb-2"><input value={appInput} onChange={e => setAppInput(e.target.value)} placeholder="Add application" className={inputCls} /><button type="button" onClick={addApp} className="h-10 px-4 bg-outback-charcoal text-white rounded-lg text-sm">Add</button></div>
                 {form.applications.length > 0 && <div className="flex flex-wrap gap-2">{form.applications.map((a, i) => <span key={i} className="bg-outback-concrete px-3 py-1 rounded-lg text-xs flex items-center gap-2">{a}<button type="button" onClick={() => removeApp(i)}><X className="w-3 h-3" /></button></span>)}</div>}
               </div>
+
+              {/* Third-Party Documents */}
+              <UploadedDocumentsEditor documents={form.uploaded_documents} onChange={(docs) => update('uploaded_documents', docs)} />
 
               {/* Flags */}
               <div className="flex flex-wrap gap-4">
