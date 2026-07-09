@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Truck, Calendar, MapPin, Receipt, Globe } from 'lucide-react';
-import { getDeliveryMethod, addBusinessDays, formatDeliveryDate, DELIVERY_TIMELINE } from '@/lib/deliveryUtils';
+import { getDeliveryMethod, addBusinessDays, DELIVERY_TIMELINE } from '@/lib/deliveryUtils';
 
 export default function ZipDeliveryCalculator({ zipCode, setZipCode, price = 0 }) {
   const [result, setResult] = useState(null);
@@ -82,7 +82,7 @@ export default function ZipDeliveryCalculator({ zipCode, setZipCode, price = 0 }
               <span className="font-heading font-bold text-sm text-green-700">Estimated Delivery</span>
             </div>
             <div className="font-heading font-black text-base text-green-600">
-              {formatDeliveryDate(result.earliest)} – {formatDeliveryDate(result.latest)}
+              {result.earliest.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
             </div>
             <div className="text-xs text-green-600 font-medium mt-0.5">{DELIVERY_TIMELINE.estimated}</div>
           </div>

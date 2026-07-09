@@ -1,10 +1,10 @@
 import React from 'react';
 import { Truck, Calendar, Shield, CreditCard } from 'lucide-react';
-import { getDeliveryMethod, addBusinessDays, formatDeliveryDate } from '@/lib/deliveryUtils';
+import { getDeliveryMethod, addBusinessDays } from '@/lib/deliveryUtils';
 
 export default function ProductDeliveryInfo({ product, zipCode }) {
   const deliveryMethod = zipCode && /^\d{5}$/.test(zipCode) ? getDeliveryMethod(zipCode) : null;
-  const estDate = deliveryMethod ? formatDeliveryDate(addBusinessDays(5)) : null;
+  const estDate = deliveryMethod ? addBusinessDays(5).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : null;
 
   return (
     <div className="bg-white border-2 border-outback-charcoal/10 p-5 md:p-6">

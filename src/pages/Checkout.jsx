@@ -4,7 +4,7 @@ import { ChevronRight, Check, Truck, MapPin, ArrowLeft, Shield, Clock, Wrench, T
 import { useCart } from '@/lib/cartStore';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
-import { getDeliveryMethod, getEstimatedDeliveryRange } from '@/lib/deliveryUtils';
+import { getDeliveryMethod, getEstimatedDeliveryDate } from '@/lib/deliveryUtils';
 import { sendOrderConfirmationEmail } from '@/utils/orderEmails';
 import PurchaseDocsBanner from '@/components/shared/PurchaseDocsBanner';
 import CountryStateSelect from '@/components/checkout/CountryStateSelect';
@@ -38,7 +38,7 @@ export default function Checkout() {
   const shippingCost = deliveryInfo?.cost || 0;
   const tax = Math.round(total * 0.0825); // displayed but covered by Outback — never added to total
   const grandTotal = total + shippingCost - discount;
-  const deliveryRange = form.zip ? getEstimatedDeliveryRange(form.zip) : null;
+  const estimatedDate = form.zip ? getEstimatedDeliveryDate() : null;
 
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -89,7 +89,7 @@ export default function Checkout() {
         coupon_code: couponCode || null,
         payment_method: form.paymentMethod,
         delivery_method_key: deliveryInfo?.key || 'tilt_bed',
-        estimated_delivery: deliveryRange?.rangeStr || null,
+        estimated_delivery: estimatedDate || null,
         payment_due_at: due.toISOString(),
         status: 'on_hold',
         payment_status: 'pending',
@@ -203,22 +203,14 @@ export default function Checkout() {
                       <p className="text-xs text-muted-foreground leading-relaxed">{deliveryInfo.desc}</p>
                       <div className="mt-3 pt-3 border-t border-outback-charcoal/10 flex items-center gap-2">
                         <Clock className="w-4 h-4 text-green-600 shrink-0" />
-                        <span className="text-sm font-bold text-green-700">Estimated Delivery: {deliveryRange.rangeStr}</span>
+                        <span className="text-sm font-bold text-green-700">Estimated Delivery: {estimatedDate}</span>
                       </div>
-                      <div className="mt-2 flex items-start gap-2 text-xs text-muted-foreground">
-                        <Wrench className="w-3.5 h-3.5 text-outback-red shrink-0 mt-0.5" />
-                        <span>Crane, forklift, or special unloading equipment required? Outback Shipping Containers will coordinate and provide the required delivery support.</span>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-                      <div className="bg-white border border-outback-charcoal/10 rounded-lg p-3">
-                        <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Tilt-Bed</div>
-                        <div className="text-xs text-outback-charcoal mt-0.5">Assigned most often — slides the container off at your site.</div>
-                      </div>
-                      <div className="bg-white border border-outback-charcoal/10 rounded-lg p-3">
-                        <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Flatbed</div>
-                        <div className="text-xs text-outback-charcoal mt-0.5">Assigned only when necessary — crane/forklift coordinated by Outback.</div>
-                      </div>
+                      {deliveryInfo.key === 'flatbed' && (
+                        <div className="mt-2 flex items-start gap-2 text-xs text-muted-foreground">
+                          <Wrench className="w-3.5 h-3.5 text-outback-red shrink-0 mt-0.5" />
+                          <span>Outback Shipping Containers will coordinate and provide any required crane, forklift, or unloading equipment as part of the delivery — you never need to arrange unloading equipment yourself.</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ) : (

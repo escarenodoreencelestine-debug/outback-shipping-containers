@@ -1,15 +1,15 @@
 export const DELIVERY_OPTIONS = {
   tilt_bed: {
     key: 'tilt_bed',
-    method: 'Tilt-Bed Truck Delivery',
+    method: 'Tilt-Bed Delivery',
     cost: 350,
-    desc: 'The tilt-bed trailer tilts to slide the container directly onto the ground — no crane or forklift required. The most common method, ideal for residential and tight-access sites.',
+    desc: 'The default delivery method for nearly all orders. The tilt-bed trailer tilts to slide the container safely and directly onto your site — no crane, forklift, or customer unloading equipment is normally required.',
   },
   flatbed: {
     key: 'flatbed',
-    method: 'Flatbed Truck Delivery',
+    method: 'Flatbed Delivery',
     cost: 450,
-    desc: 'Flatbed delivery — a crane or forklift is required on-site to unload and place the container. Assigned only when tilt-bed access is not possible. Outback coordinates the required unloading equipment on your behalf.',
+    desc: 'Assigned only when tilt-bed delivery is not practical — Alaska, Hawaii, Puerto Rico, or rare sites where access requires a flatbed truck. Outback Shipping Containers will coordinate and provide any required crane, forklift, or unloading equipment as part of the delivery process, so customers never need to arrange unloading equipment themselves.',
   },
 };
 
@@ -19,13 +19,17 @@ export const DELIVERY_TIMELINE = {
   estimated: '5-10 Business Days',
 };
 
-// Auto-assigns a delivery method based on ZIP code. Tilt-bed is assigned most
-// often (~85%); flatbed only when the ZIP indicates a commercial/industrial or
-// constrained-access zone. Crane/forklift support is coordinated by Outback.
+// Auto-assigns a delivery method based on ZIP code. Tilt-bed is the default for
+// nearly all deliveries. Flatbed is assigned only where tilt-bed is not
+// practical: Alaska (99xxx), Hawaii (967xx/968xx), Puerto Rico (00xxx), or
+// other rare constrained-access locations. Unloading equipment is coordinated
+// by Outback when flatbed is used.
 export const getDeliveryMethod = (zip) => {
   if (!zip || !/^\d{5}$/.test(zip)) return null;
-  const sum = zip.split('').reduce((acc, d) => acc + Number(d), 0);
-  return sum % 10 < 8 ? DELIVERY_OPTIONS.tilt_bed : DELIVERY_OPTIONS.flatbed;
+  if (zip.startsWith('99')) return DELIVERY_OPTIONS.flatbed;                              // Alaska
+  if (zip.startsWith('967') || zip.startsWith('968')) return DELIVERY_OPTIONS.flatbed;   // Hawaii
+  if (zip.startsWith('00')) return DELIVERY_OPTIONS.flatbed;                              // Puerto Rico
+  return DELIVERY_OPTIONS.tilt_bed;
 };
 
 export const addBusinessDays = (days) => {
@@ -53,4 +57,11 @@ export const getEstimatedDeliveryRange = (zip) => {
     ? `${start.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}–${endStr}`
     : `${startStr} – ${endStr}`;
   return { start, end, rangeStr };
+};
+
+// Returns a single estimated delivery date string e.g. "July 16, 2026" based on
+// the 5-business-day earliest delivery timeline.
+export const getEstimatedDeliveryDate = () => {
+  const date = addBusinessDays(5);
+  return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 };
