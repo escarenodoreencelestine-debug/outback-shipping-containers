@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { ChevronRight, FileText } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import SEO from '@/components/SEO';
@@ -11,15 +11,13 @@ import ProductInfoPanel from '@/components/products/ProductInfoPanel';
 import ProductPriceSummary from '@/components/products/ProductPriceSummary';
 import ProductDownloads from '@/components/products/ProductDownloads';
 import ProductShareWishlist from '@/components/products/ProductShareWishlist';
-import DocumentationIncluded from '@/components/products/DocumentationIncluded';
+import ProductDocumentsSection from '@/components/products/ProductDocumentsSection';
 import ZipDeliveryCalculator from '@/components/products/ZipDeliveryCalculator';
 import TrustCards from '@/components/products/TrustCards';
-import PlansDrawings from '@/components/products/PlansDrawings';
 import RecommendedProducts from '@/components/products/RecommendedProducts';
 import CustomizationCTA from '@/components/products/CustomizationCTA';
 import DescriptionTab from '@/components/products/tabs/DescriptionTab';
 import SpecificationsTab from '@/components/products/tabs/SpecificationsTab';
-import DownloadsTab from '@/components/products/tabs/DownloadsTab';
 import SitePrepTab from '@/components/products/tabs/SitePrepTab';
 import DeliveryTab from '@/components/products/tabs/DeliveryTab';
 import WarrantyTab from '@/components/products/tabs/WarrantyTab';
@@ -27,8 +25,8 @@ import ReviewsTab from '@/components/products/tabs/ReviewsTab';
 import FAQTab from '@/components/products/tabs/FAQTab';
 import { useRecentlyViewed } from '@/lib/cartStore';
 import {
-  generateDescription, generateSpecifications, generateSitePrep, generatePlansDrawings,
-  generateWarranty, generateDownloads, generateFAQs, generateTrustCards,
+  generateDescription, generateSpecifications, generateSitePrep,
+  generateWarranty, generateFAQs, generateTrustCards,
   generateRecommended, generateSEO, getProductBadges,
 } from '@/utils/productIntelligence';
 
@@ -77,16 +75,14 @@ export default function ProductDetail() {
   const description = generateDescription(product);
   const specGroups = generateSpecifications(product);
   const sitePrep = generateSitePrep(product);
-  const plans = generatePlansDrawings(product);
   const warranty = generateWarranty(product);
-  const downloads = generateDownloads(product);
   const faqs = generateFAQs(product);
   const trustCards = generateTrustCards(product);
   const recommended = generateRecommended(product, allProducts);
   const reviewSummary = (product.rating > 0) ? { avg: product.rating, count: product.review_count || 0 } : null;
   const seo = generateSEO(product, reviewSummary);
 
-  const TAB_LIST = ['Description', 'Specifications', 'Downloads', 'Site Prep', 'Delivery', 'Warranty', 'Reviews', 'FAQs'];
+  const TAB_LIST = ['Description', 'Specifications', 'Site Prep', 'Delivery', 'Warranty', 'Reviews', 'FAQs'];
 
   return (
     <div className="bg-outback-concrete min-h-screen">
@@ -149,20 +145,9 @@ export default function ProductDetail() {
         <CustomizationCTA productName={product.name} />
       </div>
 
-      {/* Included Documentation */}
+      {/* Documents & Specifications */}
       <div className="max-w-7xl mx-auto px-4 pb-10">
-        <DocumentationIncluded product={product} specGroups={specGroups} warranty={warranty} description={description} sitePrep={sitePrep} />
-      </div>
-
-      {/* Plans, Drawings & Engineering Documents */}
-      <div className="max-w-7xl mx-auto px-4 pb-10">
-        <div className="bg-white border-2 border-outback-charcoal/10 p-6 md:p-8">
-          <div className="flex items-center gap-2 mb-5">
-            <FileText className="w-5 h-5 text-outback-red" />
-            <h2 className="font-heading font-black text-lg md:text-xl uppercase text-outback-charcoal">Plans, Drawings & Engineering Documents</h2>
-          </div>
-          <PlansDrawings plans={plans} product={product} specGroups={specGroups} warranty={warranty} description={description} sitePrep={sitePrep} />
-        </div>
+        <ProductDocumentsSection product={product} specGroups={specGroups} warranty={warranty} description={description} sitePrep={sitePrep} />
       </div>
 
       {/* Tabs */}
@@ -182,7 +167,6 @@ export default function ProductDetail() {
 
           <TabsContent value="description" className="p-6 md:p-8"><DescriptionTab description={description} /></TabsContent>
           <TabsContent value="specifications" className="p-6 md:p-8"><SpecificationsTab product={product} specGroups={specGroups} /></TabsContent>
-          <TabsContent value="downloads" className="p-6 md:p-8"><DownloadsTab downloads={downloads} product={product} specGroups={specGroups} warranty={warranty} description={description} sitePrep={sitePrep} plans={plans} /></TabsContent>
           <TabsContent value="site-prep" className="p-6 md:p-8"><SitePrepTab sitePrep={sitePrep} /></TabsContent>
           <TabsContent value="delivery" className="p-6 md:p-8"><DeliveryTab product={product} /></TabsContent>
           <TabsContent value="warranty" className="p-6 md:p-8"><WarrantyTab warranty={warranty} /></TabsContent>

@@ -125,6 +125,25 @@
       "type": "object",
       "additionalProperties": true,
       "description": "Auto-generated, product-specific PDF document URLs (spec-sheet, warranty, certification, inspection) keyed by document key, plus generated_at timestamp."
+    },
+    "uploaded_documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "file_url": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Third-party documents uploaded by admin (engineering certifications, CSC certificates, surveyor reports). Each item: {type, label, file_url}."
     }
   },
   "required": [
