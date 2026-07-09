@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import SEO from '@/components/SEO';
 import ProductGallery from '@/components/products/ProductGallery';
 import ProductHeader from '@/components/products/ProductHeader';
+import ProductInfoPanel from '@/components/products/ProductInfoPanel';
 import ProductPriceSummary from '@/components/products/ProductPriceSummary';
 import ProductDownloads from '@/components/products/ProductDownloads';
 import ProductShareWishlist from '@/components/products/ProductShareWishlist';
@@ -130,6 +131,7 @@ export default function ProductDetail() {
               <ProductPriceSummary product={product} />
             </div>
             <ZipDeliveryCalculator zipCode={zipCode} setZipCode={setZipCode} price={price} />
+            <ProductInfoPanel product={product} />
           </motion.div>
 
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="lg:col-start-1 space-y-3">
