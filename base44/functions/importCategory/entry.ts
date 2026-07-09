@@ -185,24 +185,15 @@ function parseListingCards(html) {
   // sizes from product-category/containers/N links in order
   const sizeLinks = [...html.matchAll(/product-category\/containers\/(\d+)\//g)].map((m) => m[1]);
 
-  // tags
-  const tagAll = [...html.matchAll(/product-tag\/([\w-]+)\//g)].map((m) => m[1]);
-
+  // NOTE: listing-page tags are global (not per-card) and would contaminate every
+  // product. Per-product tags are scraped from each detail page in parseDetail().
   const n = Math.min(urls.length, cids.length || urls.length, prices.length || urls.length);
   const cards = [];
   for (let i = 0; i < n; i++) {
-    cards.push({
-      url: urls[i],
-      containerId: cids[i] || '',
-      price: prices[i] || 0,
-      thumb: thumbAll[i] || '',
-      sizeNum: sizeLinks[i] || '',
-      tags: tagAll.slice(0, tagAll.length), // global; refined per-product from detail page
-    });
+    cards.push({ url: urls[i], containerId: cids[i] || '', price: prices[i] || 0, thumb: thumbAll[i] || '', sizeNum: sizeLinks[i] || '', tags: [] });
   }
-  // fallback: if cids empty but urls present (regex missed), still return url cards
   if (cards.length === 0 && urls.length) {
-    for (let i = 0; i < urls.length; i++) cards.push({ url: urls[i], containerId: '', price: prices[i] || 0, thumb: thumbAll[i] || '', sizeNum: sizeLinks[i] || '', tags: tagAll });
+    for (let i = 0; i < urls.length; i++) cards.push({ url: urls[i], containerId: '', price: prices[i] || 0, thumb: thumbAll[i] || '', sizeNum: sizeLinks[i] || '', tags: [] });
   }
   return { cards, diag: { urlsLen: urls.length, cidsLen: cids.length, pricesLen: prices.length, thumbsLen: thumbAll.length, sizeLinksLen: sizeLinks.length, sampleCids: cids.slice(0, 5), samplePrices: prices.slice(0, 5) } };
 }
@@ -310,6 +301,7 @@ Deno.serve(async (req) => {
     if (!url) return Response.json({ error: 'Missing "url" (category URL)' }, { status: 400 });
     const dryRun = body.dryRun === true;
     const limit = body.limit || 50;
+    const offset = body.offset || 0;
     const sleepMs = body.sleepMs || 1200;
 
     // pagination: fetch page 1..N until no new product URLs
@@ -330,7 +322,7 @@ Deno.serve(async (req) => {
       await sleep(sleepMs);
     }
 
-    const targets = allCards.slice(0, limit);
+    const targets = allCards.slice(offset, offset + limit);
     const toCreate = []; const failures = []; const previews = [];
 
     // existing container_ids for dedup
