@@ -31,14 +31,14 @@ export default function HeroSection({ heroImage }) {
       </motion.div>
 
       {/* Content */}
-      <div className="relative min-h-[100svh] flex flex-col justify-center">
-        <div className="px-4 sm:px-6 md:px-12 lg:px-20 py-20 md:py-28 w-full max-w-3xl">
+      <div className="relative min-h-[88svh] md:min-h-[92svh] flex flex-col justify-center">
+        <div className="px-4 sm:px-6 md:px-12 lg:px-20 py-16 md:py-24 w-full max-w-4xl">
           {/* Badge */}
           <motion.div
             initial={{ opacity: 0, x: -40 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.6, delay: 0.3, ease: 'easeOut' }}
-            className="inline-block mb-6 md:mb-8"
+            className="inline-block mb-5 md:mb-6"
           >
             <span className="inline-flex items-center gap-2.5 px-4 py-2 border border-[#FFD500]/60 text-[#FFD500] font-heading font-bold text-[10px] md:text-xs tracking-widest uppercase rounded-none">
               <span className="w-2 h-2 bg-[#FFD500] rounded-full animate-blink" />
@@ -51,7 +51,7 @@ export default function HeroSection({ heroImage }) {
             initial={{ opacity: 0, x: -50 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.8, delay: 0.45, ease: 'easeOut' }}
-            className="font-heading font-black uppercase leading-[0.92] text-white text-4xl sm:text-5xl md:text-6xl lg:text-7xl mb-6 md:mb-8"
+            className="font-heading font-black uppercase leading-[0.92] text-white text-4xl sm:text-5xl md:text-6xl lg:text-7xl mb-5 md:mb-7"
           >
             America's Trusted{' '}
             <span className="text-[#FFD500]">Shipping Container</span>{' '}
@@ -74,7 +74,7 @@ export default function HeroSection({ heroImage }) {
             initial={{ opacity: 0, x: -40 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.7, delay: 0.75, ease: 'easeOut' }}
-            className="flex flex-col gap-3 md:gap-4 mb-10 md:mb-14 max-w-md"
+            className="flex flex-col md:flex-row md:flex-wrap gap-3 md:gap-4 mb-9 md:mb-12"
           >
             <Link
               to="/shop"
@@ -101,7 +101,7 @@ export default function HeroSection({ heroImage }) {
             initial={{ opacity: 0, x: -30 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.7, delay: 0.9, ease: 'easeOut' }}
-            className="flex items-center gap-8 md:gap-12"
+            className="flex items-center gap-8 md:gap-14 pt-7 md:pt-9 border-t border-white/15 max-w-lg"
           >
             {STATS.map((s) => (
               <div key={s.label} className="flex flex-col">
