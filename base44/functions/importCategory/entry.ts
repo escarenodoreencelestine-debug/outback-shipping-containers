@@ -135,6 +135,7 @@ function cleanTitle(t) {
     .replace(/^\*+\s*UNIQUE\s*\*+\s*/i, '')
     .replace(/\*+/g, ' ')
     .replace(/\s*-\s*-/g, ' – ')
+    .replace(/(\w)\s*[-–]\s*([A-Z(])/g, '$1 – $2')
     .replace(/\s+/g, ' ')
     .trim();
 }
