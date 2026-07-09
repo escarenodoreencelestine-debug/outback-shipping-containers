@@ -29,9 +29,12 @@ function imgBase(url) { return normalizeImg(url).replace(/\.[a-z]+$/i, ''); }
 const SIZE_MAP = { '10': '10FT', '16': '16FT', '20': '20FT', '21': '20FT', '24': '20FT', '30': '30FT', '40': '40FT', '45': '45FT', '48': '40FT', '53': '53FT' };
 
 function inferSize(title) {
-  const m = (title || '').match(/(\d+)\s*[′\']/i);
+  const t = (title || '');
+  const m = t.match(/(\d+)\s*(?:ft|FT|′|')/i);
   if (m && SIZE_MAP[m[1]]) return SIZE_MAP[m[1]];
-  if ((title || '').match(/4\s*bedroom|2\s*story|villa/i)) return '40FT';
+  const m2 = t.match(/(\d+)\s*m\b/i);
+  if (m2) { const mVal = parseInt(m2[1]); if (mVal >= 12) return '40FT'; if (mVal >= 6) return '20FT'; }
+  if (t.match(/4\s*bedroom|2\s*story|villa/i)) return '40FT';
   return '20FT';
 }
 function inferKind(title, tags) {
@@ -53,6 +56,7 @@ function inferType(title, tags) {
   if (n.includes('luxury') || n.includes('premium')) parts.push('Luxury Home');
   if (n.includes('tiny') || n.includes('turnkey')) parts.push('Tiny Home');
   if (n.includes('adu') || t.includes('adu')) parts.push('ADU');
+  if (n.includes('pool') || n.includes('swim')) parts.unshift('Swimming Pool');
   if (n.includes('high cube') || n.includes('9.5')) parts.push('High Cube');
   if (parts.length === 0) parts.push('Container Home');
   return parts.join(' with ');
@@ -91,6 +95,13 @@ function buildFeatures(description, title) {
   }
   // Fallback inferred features
   if (f.size === 0) {
+    if (n.includes('pool') || n.includes('swim')) {
+      f.add('Corten Steel Construction', 'Internal Liner System', 'Filtration System Included', 'Pool Pump & Equipment', 'Stairs / Entry Ladder', 'Rust-Resistant Coating');
+      if (description.toLowerCase().includes('glass')) f.add('Glass Viewing Window');
+      if (description.toLowerCase().includes('heater') || description.toLowerCase().includes('heat pump')) f.add('Pool Heater');
+      if (description.toLowerCase().includes('led') || description.toLowerCase().includes('light')) f.add('LED Lighting');
+      if (description.toLowerCase().includes('cover')) f.add('Pool Cover');
+    }
     if (n.includes('insulat') || description.toLowerCase().includes('insulat')) f.add('Fully Insulated');
     if (n.includes('hvac') || description.toLowerCase().includes('mini-split') || description.toLowerCase().includes('hvac')) f.add('HVAC / Mini-Split');
     if (description.toLowerCase().includes('plumbing')) f.add('Plumbing System');
@@ -213,13 +224,15 @@ function parseDetail(html) {
   const uniqueImgs = [...new Set(imgs)];
 
   // Prices — source uses &#36; entity for $
+  // Truncate at related/upsell products to avoid picking up their prices
+  const mainHtml = html.split(/class="[^"]*\b(?:related|upsells|cross-sells)\b[^"]*"/i)[0];
   let regularPrice = 0, salePrice = 0;
-  const delM = html.match(/<del[^>]*>[\s\S]*?(?:&#36;|\$)(?:<[^>]*>|\s)*([\d,]+(?:\.\d+)?)/i);
-  const insM = html.match(/<ins[^>]*>[\s\S]*?(?:&#36;|\$)(?:<[^>]*>|\s)*([\d,]+(?:\.\d+)?)/i);
+  const delM = mainHtml.match(/<del[^>]*>[\s\S]*?(?:&#36;|\$)(?:<[^>]*>|\s)*([\d,]+(?:\.\d+)?)/i);
+  const insM = mainHtml.match(/<ins[^>]*>[\s\S]*?(?:&#36;|\$)(?:<[^>]*>|\s)*([\d,]+(?:\.\d+)?)/i);
   if (delM) regularPrice = parseFloat(delM[1].replace(/,/g, ''));
   if (insM) salePrice = parseFloat(insM[1].replace(/,/g, ''));
   if (!salePrice && !regularPrice) {
-    const pm = html.match(/woocommerce-Price-amount[\s\S]*?(?:&#36;|\$)(?:<[^>]*>|\s)*([\d,]+(?:\.\d+)?)/i);
+    const pm = mainHtml.match(/woocommerce-Price-amount[\s\S]*?(?:&#36;|\$)(?:<[^>]*>|\s)*([\d,]+(?:\.\d+)?)/i);
     if (pm) regularPrice = parseFloat(pm[1].replace(/,/g, ''));
   }
 
@@ -384,7 +397,7 @@ Deno.serve(async (req) => {
           specifications: specs,
           dimensions: { length: size, width: '8ft', height: type.toLowerCase().includes('high cube') ? '9.5ft' : '8.5ft' },
           weight: '',
-          applications: kind === 'office' ? ['Office', 'Workspace', 'Canteen', 'Break Room', 'Site Office'] : kind === 'commercial' ? ['Bar', 'Restaurant', 'Events', 'Festivals', 'Hospitality'] : ['Residential', 'Airbnb', 'ADU', 'Guest House', 'Vacation Home', 'Home Office'],
+          applications: kind === 'pool' ? ['Swimming Pool', 'Backyard Pool', 'Above-Ground Pool', 'Plunge Pool', 'Events'] : kind === 'office' ? ['Office', 'Workspace', 'Canteen', 'Break Room', 'Site Office'] : kind === 'commercial' ? ['Bar', 'Restaurant', 'Events', 'Festivals', 'Hospitality'] : ['Residential', 'Airbnb', 'ADU', 'Guest House', 'Vacation Home', 'Home Office'],
           status: 'active',
           featured: false,
           best_seller: (det.rating >= 4.8 && det.reviewCount >= 5),
