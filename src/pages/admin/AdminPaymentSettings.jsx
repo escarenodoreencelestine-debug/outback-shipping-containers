@@ -10,7 +10,6 @@ const FIELDS = [
   { key: 'account_name', label: 'Account Name', placeholder: 'e.g. Outback Shipping Containers LLC' },
   { key: 'account_number', label: 'Account Number', placeholder: 'e.g. 9876543210' },
   { key: 'routing_number', label: 'Routing Number (Wire)', placeholder: 'e.g. 026009593' },
-  { key: 'ach_routing_number', label: 'ACH Routing Number', placeholder: 'e.g. 021000021' },
   { key: 'notification_email', label: 'Payment Confirmation Email', placeholder: 'e.g. payments@outbackshippingcontainers.com' },
 ];
 
@@ -33,7 +32,6 @@ export default function AdminPaymentSettings() {
         account_name: form.account_name,
         account_number: form.account_number,
         routing_number: form.routing_number,
-        ach_routing_number: form.ach_routing_number,
         payment_window_hours: 72,
         notification_email: form.notification_email,
       };

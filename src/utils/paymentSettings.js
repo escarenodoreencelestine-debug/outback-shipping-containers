@@ -5,7 +5,6 @@ const DEFAULTS = {
   account_name: 'Outback Shipping Containers LLC',
   account_number: '9876543210',
   routing_number: '026009593',
-  ach_routing_number: '021000021',
   payment_window_hours: 72,
   notification_email: 'payments@outbackshippingcontainers.com',
 };

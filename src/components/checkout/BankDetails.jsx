@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Copy, Check, Building2, User, Hash, Hash as HashIcon, Landmark } from 'lucide-react';
+import { Copy, Check, Building2, User, Hash, Hash as HashIcon } from 'lucide-react';
 
 // Clean bank-details block: exactly the five fields customers need, each with
 // a copy button, plus the standard payment-instructions notice.
@@ -8,7 +8,6 @@ const FIELDS = [
   { key: 'account_name', label: 'Account Name', icon: User },
   { key: 'account_number', label: 'Account Number', icon: Hash },
   { key: 'routing_number', label: 'Routing Number (Wire)', icon: HashIcon },
-  { key: 'ach_routing_number', label: 'ACH Routing Number', icon: Landmark },
 ];
 
 const INSTRUCTIONS = [

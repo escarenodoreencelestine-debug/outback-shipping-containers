@@ -23,7 +23,6 @@ function bankRowsHtml(settings) {
     ['Account Name', settings.account_name],
     ['Account Number', settings.account_number],
     ['Routing Number (Wire)', settings.routing_number],
-    ['ACH Routing Number', settings.ach_routing_number],
   ];
   return rows.map(([label, val]) =>
     `<tr>
