@@ -1,5 +1,6 @@
 import React from 'react';
-import { FileText, ExternalLink, ShieldCheck, ClipboardCheck, FileCheck } from 'lucide-react';
+import { FileText, Download, ShieldCheck, ClipboardCheck, FileCheck } from 'lucide-react';
+import { triggerFileDownload } from '@/utils/fileDownload';
 
 const DOCS = [
   { key: 'spec-sheet', label: 'Spec Sheet', icon: FileText },
@@ -8,12 +9,26 @@ const DOCS = [
   { key: 'inspection', label: 'Inspection', icon: ClipboardCheck },
 ];
 
-// Side-by-side documentation cell for the comparison tool. Shows each
-// product-specific PDF as a viewable link when generated, or a muted
-// placeholder when not yet available.
+const LABELS = {
+  'spec-sheet': 'SpecSheet',
+  'warranty': 'Warranty',
+  'certification': 'Certification',
+  'inspection': 'Inspection',
+};
+
+// Side-by-side documentation cell for the comparison tool. Each available
+// product-specific PDF is a download button that saves the file to disk;
+// unavailable documents show a muted placeholder.
 export default function CompareDocs({ product }) {
   const docs = (product && product.documents) || {};
   const hasAny = DOCS.some(d => docs[d.key]);
+  const ref = (product && (product.container_id || (product.id ? product.id.slice(-8).toUpperCase() : null))) || 'DOC';
+
+  const download = (key) => {
+    const url = docs[key];
+    if (!url) return;
+    triggerFileDownload(url, `OSC-${LABELS[key] || 'Document'}-${ref}.pdf`);
+  };
 
   return (
     <div className="space-y-2">
@@ -21,19 +36,17 @@ export default function CompareDocs({ product }) {
         const url = docs[d.key];
         const Icon = d.icon;
         return url ? (
-          <a
+          <button
             key={d.key}
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex items-center gap-2 h-9 px-3 border-2 border-outback-charcoal/15 hover:border-outback-red hover:bg-outback-concrete transition-colors press"
+            onClick={() => download(d.key)}
+            className="group w-full flex items-center gap-2 h-9 px-3 border-2 border-outback-charcoal/15 hover:border-outback-red hover:bg-outback-concrete transition-colors press"
           >
             <Icon className="w-3.5 h-3.5 text-outback-red shrink-0" />
             <span className="text-[11px] font-heading font-bold uppercase tracking-wide text-outback-charcoal truncate">
               {d.label}
             </span>
-            <ExternalLink className="w-3 h-3 text-muted-foreground ml-auto group-hover:text-outback-red transition-colors" />
-          </a>
+            <Download className="w-3 h-3 text-muted-foreground ml-auto group-hover:text-outback-red transition-colors" />
+          </button>
         ) : (
           <div
             key={d.key}

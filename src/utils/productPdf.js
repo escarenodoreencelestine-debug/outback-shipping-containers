@@ -512,7 +512,7 @@ export async function generateCertificationDocument({ product, specGroups, order
   const nl = doc.splitTextToSize(product.name, 130);
   nl.forEach(line => { y = pager.ensure(y, 8); doc.text(line, 14, y); y += 6.5; });
   verifiedStamp(doc, 156, 40);
-  y += 2;
+  y = Math.max(y + 2, 56);
 
   y = pager.ensure(y, 24);
   doc.setFillColor(...CONCRETE); doc.rect(14, y, 182, 20, 'F');
@@ -579,7 +579,7 @@ export async function generateInspectionReport({ product, specGroups, order, cus
   const nl = doc.splitTextToSize(product.name, 130);
   nl.forEach(line => { y = pager.ensure(y, 8); doc.text(line, 14, y); y += 6.5; });
   verifiedStamp(doc, 156, 40);
-  y += 2;
+  y = Math.max(y + 2, 56);
 
   y = pager.ensure(y, 24);
   doc.setFillColor(...CONCRETE); doc.rect(14, y, 182, 20, 'F');

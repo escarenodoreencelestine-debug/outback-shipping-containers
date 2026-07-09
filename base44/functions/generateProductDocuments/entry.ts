@@ -234,7 +234,55 @@ function paragraph(doc, y, text, pager) {
   return y + 2;
 }
 
-function genSpecSheet(p) {
+// Fetches a remote product image and converts it to a base64 data URL for
+// embedding in server-generated PDFs (Deno has no canvas, so we fetch bytes).
+async function fetchImageAsDataURL(url) {
+  if (!url) return null;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const buf = await res.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let fmt = 'JPEG';
+    if (bytes[0] === 0x89 && bytes[1] === 0x50) fmt = 'PNG';
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    const b64 = btoa(bin);
+    return `data:image/${fmt.toLowerCase()};base64,${b64}`;
+  } catch { return null; }
+}
+
+// Draws a framed, aspect-preserved product image. Returns the new y cursor.
+async function drawProductImage(doc, pager, url, y, fw = 182, fh = 58) {
+  y = pager.ensure(y, fh + 8);
+  doc.setFillColor(...CONCRETE); doc.rect(14, y, fw, fh, 'F');
+  doc.setDrawColor(...CHARCOAL); doc.setLineWidth(0.3); doc.rect(14, y, fw, fh, 'S');
+  const dataUrl = await fetchImageAsDataURL(url);
+  if (dataUrl) {
+    try {
+      const props = doc.getImageProperties(dataUrl);
+      const pad = 1.5;
+      const availW = fw - pad * 2, availH = fh - pad * 2;
+      const ratio = Math.min(availW / props.width, availH / props.height);
+      const dw = props.width * ratio, dh = props.height * ratio;
+      const dx = 14 + pad + (availW - dw) / 2, dy = y + pad + (availH - dh) / 2;
+      const fmt = dataUrl.includes('image/png') ? 'PNG' : 'JPEG';
+      doc.addImage(dataUrl, fmt, dx, dy, dw, dh, undefined, 'FAST');
+    } catch {
+      doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+      doc.text('Product image - see product page gallery', 18, y + fh / 2);
+    }
+  } else {
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+    doc.text('Product image - see product page gallery', 18, y + fh / 2);
+  }
+  return y + fh + 6;
+}
+
+async function genSpecSheet(p) {
   const ref = refOf(p); const title = 'PRODUCT SPECIFICATION SHEET';
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   header(doc, title, ref);
@@ -250,6 +298,7 @@ function genSpecSheet(p) {
   doc.text(`SKU: ${p.sku || 'N/A'}`, 18, y + 6); doc.text(`Condition: ${p.condition || 'New'}`, 18, y + 12); doc.text(`Size: ${p.size || 'N/A'}`, 18, y + 18);
   doc.text(`Category: ${p.category || 'N/A'}`, 110, y + 6); doc.text(`Price: $${price.toLocaleString()}`, 110, y + 12); doc.text(`Container ID: ${ref}`, 110, y + 18);
   y += 28;
+  y = await drawProductImage(doc, pager, p.images && p.images[0], y);
   const specs = buildSpecs(p);
   specs.forEach(g => {
     y = pager.ensure(y, 18); y = sectionTitle(doc, y, g.group);
@@ -267,7 +316,7 @@ function genSpecSheet(p) {
   return doc;
 }
 
-function genWarrantyDoc(p) {
+async function genWarrantyDoc(p) {
   const ref = refOf(p); const title = 'WARRANTY INFORMATION';
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   header(doc, title, ref);
@@ -276,6 +325,7 @@ function genWarrantyDoc(p) {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(...CHARCOAL);
   doc.splitTextToSize(p.name, 182).forEach(line => { y = pager.ensure(y, 8); doc.text(line, 14, y); y += 6.5; });
   y += 2;
+  y = await drawProductImage(doc, pager, p.images && p.images[0], y);
   const w = buildWarranty(p);
   y = sectionTitle(doc, y, 'Warranty Coverage');
   y = keyValue(doc, y, 'Structural', w.structural);
@@ -290,7 +340,7 @@ function genWarrantyDoc(p) {
   return doc;
 }
 
-function genCertificationDoc(p) {
+async function genCertificationDoc(p) {
   const ref = refOf(p); const title = 'CERTIFICATION DOCUMENT';
   const inspector = pickInspector(p);
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -302,7 +352,7 @@ function genCertificationDoc(p) {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(...CHARCOAL);
   doc.splitTextToSize(p.name, 130).forEach(line => { y = pager.ensure(y, 8); doc.text(line, 14, y); y += 6.5; });
   verifiedStamp(doc, 156, 36);
-  y += 2;
+  y = Math.max(y + 2, 53);
   y = pager.ensure(y, 28);
   doc.setFillColor(...CONCRETE); doc.rect(14, y, 182, 24, 'F');
   doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
@@ -313,6 +363,7 @@ function genCertificationDoc(p) {
   doc.text(`Issue Date: ${today}`, 110, y + 12);
   doc.text(`Facility: Houston, TX Depot`, 110, y + 18);
   y += 28;
+  y = await drawProductImage(doc, pager, p.images && p.images[0], y);
   y = sectionTitle(doc, y, 'Certificate Details');
   y = keyValue(doc, y, 'Certifying Body', 'Outback Shipping Containers - QA Division');
   y = keyValue(doc, y, 'Inspector of Record', `${inspector.name} (${inspector.id})`);
@@ -346,7 +397,7 @@ function genCertificationDoc(p) {
   return doc;
 }
 
-function genInspectionDoc(p) {
+async function genInspectionDoc(p) {
   const ref = refOf(p); const title = 'INSPECTION REPORT';
   const inspector = pickInspector(p);
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -358,7 +409,7 @@ function genInspectionDoc(p) {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(...CHARCOAL);
   doc.splitTextToSize(p.name, 130).forEach(line => { y = pager.ensure(y, 8); doc.text(line, 14, y); y += 6.5; });
   verifiedStamp(doc, 156, 36);
-  y += 2;
+  y = Math.max(y + 2, 53);
   y = pager.ensure(y, 28);
   doc.setFillColor(...CONCRETE); doc.rect(14, y, 182, 24, 'F');
   doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
@@ -369,6 +420,7 @@ function genInspectionDoc(p) {
   doc.text(`Inspection Date: ${today}`, 110, y + 12);
   doc.text(`Facility: Houston, TX Depot`, 110, y + 18);
   y += 28;
+  y = await drawProductImage(doc, pager, p.images && p.images[0], y);
   y = sectionTitle(doc, y, 'Inspection Details');
   y = keyValue(doc, y, 'Inspector of Record', `${inspector.name} (${inspector.id})`);
   y = keyValue(doc, y, 'Inspection Method', 'Visual + dimensional per IICL-5');
@@ -452,10 +504,10 @@ Deno.serve(async (req) => {
     for (const p of targets) {
       try {
         const ref = refOf(p);
-        const specUrl = await uploadDoc(base44, genSpecSheet(p), `OSC-SpecSheet-${ref}.pdf`);
-        const warrantyUrl = await uploadDoc(base44, genWarrantyDoc(p), `OSC-Warranty-${ref}.pdf`);
-        const certUrl = await uploadDoc(base44, genCertificationDoc(p), `OSC-Certification-${ref}.pdf`);
-        const inspUrl = await uploadDoc(base44, genInspectionDoc(p), `OSC-Inspection-${ref}.pdf`);
+        const specUrl = await uploadDoc(base44, await genSpecSheet(p), `OSC-SpecSheet-${ref}.pdf`);
+        const warrantyUrl = await uploadDoc(base44, await genWarrantyDoc(p), `OSC-Warranty-${ref}.pdf`);
+        const certUrl = await uploadDoc(base44, await genCertificationDoc(p), `OSC-Certification-${ref}.pdf`);
+        const inspUrl = await uploadDoc(base44, await genInspectionDoc(p), `OSC-Inspection-${ref}.pdf`);
         const documents = {
           'spec-sheet': specUrl,
           'warranty': warrantyUrl,

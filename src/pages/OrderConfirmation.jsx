@@ -4,6 +4,7 @@ import { CheckCircle, Truck, FileText, ArrowRight, Phone, ShieldCheck, Loader2, 
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { buildOrderDocuments, uploadOrderDocuments, sendDocumentationEmail } from '@/utils/orderDocuments';
+import { triggerFileDownload } from '@/utils/fileDownload';
 import { getPaymentSettings } from '@/utils/paymentSettings';
 import PurchaseDocsBanner from '@/components/shared/PurchaseDocsBanner';
 import BankDetails from '@/components/checkout/BankDetails';
@@ -107,14 +108,14 @@ export default function OrderConfirmation() {
                 <p className="text-xs text-muted-foreground mb-4">Your documents have been generated and emailed. Download them below.</p>
                 <div className="space-y-2">
                   {docLinks.map((d, i) => (
-                    <a key={i} href={d.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 bg-white rounded-lg px-4 py-2.5 border border-outback-charcoal/10 hover:border-outback-red/40 transition-colors">
+                    <button key={i} onClick={() => triggerFileDownload(d.url, d.filename)} className="w-full flex items-center gap-3 bg-white rounded-lg px-4 py-2.5 border border-outback-charcoal/10 hover:border-outback-red/40 transition-colors text-left">
                       <FileText className="w-4 h-4 text-outback-red shrink-0" />
                       <span className="text-sm text-outback-charcoal flex-1 min-w-0">
                         <span className="font-medium truncate block">{d.productName}</span>
                         <span className="text-xs text-muted-foreground">{d.name}</span>
                       </span>
                       <Download className="w-4 h-4 text-muted-foreground shrink-0" />
-                    </a>
+                    </button>
                   ))}
                 </div>
               </>
