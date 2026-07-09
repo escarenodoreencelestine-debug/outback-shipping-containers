@@ -379,6 +379,61 @@ async function genOfficeLayout(product) {
   save(doc, product, 'OfficeLayout');
 }
 
+async function genBillOfSale(product) {
+  const { doc, pager, y: y0 } = newDoc('SAMPLE BILL OF SALE', product);
+
+  // Subtle "SAMPLE" watermark across the page
+  doc.saveGraphicsState();
+  doc.setTextColor(193, 18, 31);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(64);
+  doc.setGState(doc.GState({ opacity: 0.10 }));
+  doc.text('SAMPLE', 105, 170, { angle: 35, align: 'center' });
+  doc.restoreGraphicsState();
+
+  let y = nameBlock(doc, pager, product, y0);
+  y = factsBlock(doc, pager, product, y);
+
+  y = sectionTitle(doc, y, 'PARTIES');
+  y = keyValue(doc, y, 'Seller', 'Outback Shipping Containers — Houston, TX');
+  y = keyValue(doc, y, 'Buyer', '______________________________________');
+  y += 2;
+
+  y = sectionTitle(doc, y, 'GOODS SOLD');
+  const price = product.sale_price || product.price || 0;
+  y = paragraph(doc, y, `One (1) ${product.condition || 'New'} ${product.size || ''} shipping container — ${product.name} (Container ID: ${refOf(product)}, SKU: ${product.sku || 'N/A'}) — sold as a single unit, including its factory-installed doors, marine plywood floor, and locking hardware.`, pager);
+  y += 2;
+
+  y = sectionTitle(doc, y, 'PURCHASE PRICE');
+  y = paragraph(doc, y, `Total purchase price: $${price.toLocaleString()} USD, paid in full prior to delivery. Sales tax is paid by the Seller (Outback Shipping Containers); no additional tax is due at delivery.`, pager);
+  y += 2;
+
+  y = sectionTitle(doc, y, 'CONDITION & TERMS');
+  y = bulletList(doc, y, [
+    'The container is sold "AS-IS, WHERE-IS" with all faults, except as expressly covered by the Seller warranty.',
+    'Seller warrants good title to the goods, free of all liens and encumbrances, and transfers all right, title, and interest to the Buyer upon receipt of full payment.',
+    'Buyer acknowledges having had the opportunity to inspect the container prior to purchase.',
+    'Risk of loss passes to the Buyer upon delivery to the agreed drop location.',
+    'This document is a SAMPLE for reference only; the executed Bill of Sale is issued at the time of sale.',
+  ], pager);
+  y += 5;
+
+  y = sectionTitle(doc, y, 'SIGNATURES');
+  y = pager.ensure(y, 22);
+  doc.setDrawColor(21, 21, 21); doc.setLineWidth(0.3);
+  doc.line(20, y, 95, y);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(110, 110, 110);
+  doc.text('Seller — Outback Shipping Containers', 20, y + 5);
+  doc.text('Date', 80, y + 5);
+  y = pager.ensure(y + 16, 22);
+  doc.line(20, y, 95, y);
+  doc.text('Buyer (printed name & signature)', 20, y + 5);
+  doc.text('Date', 80, y + 5);
+
+  footer(doc, pager.page());
+  save(doc, product, 'BillOfSale');
+}
+
 export async function generateProductDocument(key, ctx, opts = {}) {
   const { product, specGroups, warranty, description, sitePrep } = ctx || {};
   switch (key) {
@@ -396,6 +451,7 @@ export async function generateProductDocument(key, ctx, opts = {}) {
     case 'electrical': return genElectrical(product);
     case 'pool-installation': return genPoolInstall(product);
     case 'office-layout': return genOfficeLayout(product);
+    case 'bill-of-sale': return genBillOfSale(product);
     default: return;
   }
 }

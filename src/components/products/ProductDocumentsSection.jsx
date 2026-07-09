@@ -119,6 +119,9 @@ export default function ProductDocumentsSection({ product, specGroups, warranty,
     { key: 'certification', title: 'Certification Document', desc: 'CSC, ISO 9001, IICL, DOT & ISPM-15 certifications.', icon: ShieldCheck, gen: (c) => generateCertificationDocument(c) },
     { key: 'inspection', title: 'Inspection Report', desc: '12-point quality & structural inspection record.', icon: ClipboardList, gen: (c) => generateInspectionReport(c) },
   ];
+  if (kind === 'container') {
+    legalDocs.push({ key: 'bill-of-sale', title: 'Sample Bill of Sale', desc: 'Legal transfer-of-title template for this container.', icon: FileText, gen: (c) => generateProductDocument('bill-of-sale', c) });
+  }
 
   return (
     <div className="bg-white border-2 border-outback-charcoal/10 p-6 md:p-8">

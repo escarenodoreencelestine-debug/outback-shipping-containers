@@ -19,6 +19,7 @@ const LABELS = {
   'electrical': 'Electrical',
   'pool-installation': 'PoolInstall',
   'office-layout': 'OfficeLayout',
+  'bill-of-sale': 'BillOfSale',
 };
 
 // Resolves a pre-generated (server-side) product document URL, if present.
