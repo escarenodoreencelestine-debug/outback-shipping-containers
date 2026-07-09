@@ -133,7 +133,7 @@ function buildSpecifications(size, type, dims) {
 function cleanTitle(t) {
   return (t || '')
     .replace(/^\*+\s*UNIQUE\s*\*+\s*/i, '')
-    .replace(/\*+/g, '')
+    .replace(/\*+/g, ' ')
     .replace(/\s*-\s*-/g, ' – ')
     .replace(/\s+/g, ' ')
     .trim();
