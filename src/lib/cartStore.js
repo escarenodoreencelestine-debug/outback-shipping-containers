@@ -35,6 +35,7 @@ export function useCart() {
       current.push({ ...product, quantity });
     }
     setStored(CART_KEY, current);
+    window.dispatchEvent(new CustomEvent('cart-added', { detail: product }));
   }, []);
 
   const removeItem = useCallback((productId) => {

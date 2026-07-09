@@ -1,18 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Eye, X } from 'lucide-react';
+import { Eye, X, CheckCircle, Ban, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import AdminTable from '@/components/admin/AdminTable';
 import AdminStatusBadge from '@/components/admin/AdminStatusBadge';
+import { sendPaymentReceivedEmail, sendOrderCancelledEmail } from '@/utils/orderEmails';
 
-const STATUSES = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
+const STATUSES = ['on_hold', 'pending', 'processing', 'shipped', 'delivered', 'cancelled'];
 const PAY_STATUSES = ['pending', 'paid', 'failed', 'refunded'];
 
 export default function AdminOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewing, setViewing] = useState(null);
+  const [acting, setActing] = useState(false);
   const { toast } = useToast();
 
   const load = () => {
@@ -33,14 +35,51 @@ export default function AdminOrders() {
     }
   };
 
+  // Verify payment → On Hold/Pending → Processing, mark paid, email customer.
+  const verifyPayment = async (order) => {
+    setActing(true);
+    try {
+      await base44.entities.Order.update(order.id, { status: 'processing', payment_status: 'paid' });
+      try { await sendPaymentReceivedEmail({ order }); } catch { /* email best-effort */ }
+      toast({ title: 'Payment verified', description: 'Order moved to Processing. Customer emailed.' });
+      setViewing(null);
+      load();
+    } catch {
+      toast({ title: 'Error', description: 'Could not verify payment.', variant: 'destructive' });
+    }
+    setActing(false);
+  };
+
+  // Cancel order → release reserved inventory back to stock, email customer.
+  const cancelOrder = async (order) => {
+    setActing(true);
+    try {
+      for (const item of order.items || []) {
+        if (!item.product_id) continue;
+        try {
+          const p = await base44.entities.Product.get(item.product_id);
+          await base44.entities.Product.update(item.product_id, { stock_quantity: (p.stock_quantity || 0) + (item.quantity || 1) });
+        } catch { /* best-effort release */ }
+      }
+      await base44.entities.Order.update(order.id, { status: 'cancelled', payment_status: 'failed' });
+      try { await sendOrderCancelledEmail({ order }); } catch { /* email best-effort */ }
+      toast({ title: 'Order cancelled', description: 'Inventory released. Customer emailed.' });
+      setViewing(null);
+      load();
+    } catch {
+      toast({ title: 'Error', description: 'Could not cancel order.', variant: 'destructive' });
+    }
+    setActing(false);
+  };
+
   const columns = [
     { key: 'order_number', label: 'Order #', render: o => <span className="font-mono text-xs font-semibold text-outback-charcoal">{o.order_number || '—'}</span> },
     { key: 'customer_name', label: 'Customer', render: o => <div><div className="font-medium text-outback-charcoal text-sm">{o.customer_name}</div><div className="text-xs">{o.customer_email}</div></div> },
     { key: 'items', label: 'Items', render: o => <span className="text-xs">{o.items?.length || 0} item(s)</span> },
     { key: 'total', label: 'Total', render: o => <span className="font-mono font-semibold text-outback-charcoal">${(o.total || 0).toLocaleString()}</span> },
     { key: 'status', label: 'Status', render: o => (
-      <select value={o.status} onChange={e => updateStatus(o.id, 'status', e.target.value)} className="text-xs border border-outback-charcoal/10 rounded px-2 py-1">
-        {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+      <select value={o.status} onChange={e => updateStatus(o.id, 'status', e.target.value)} className="text-xs border border-outback-charcoal/10 rounded px-2 py-1 capitalize">
+        {STATUSES.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
       </select>
     )},
     { key: 'payment_status', label: 'Payment', render: o => <AdminStatusBadge status={o.payment_status} /> },
@@ -61,11 +100,11 @@ export default function AdminOrders() {
       />
 
       {viewing && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setViewing(null)}>
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => !acting && setViewing(null)}>
           <div className="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="px-6 py-4 border-b-2 border-outback-charcoal/10 flex items-center justify-between sticky top-0 bg-white">
-              <h2 className="font-heading font-bold text-lg uppercase">Order Details</h2>
-              <button onClick={() => setViewing(null)}><X className="w-5 h-5" /></button>
+            <div className="px-6 py-4 border-b-2 border-outback-charcoal/10 flex items-center justify-between sticky top-0 bg-white z-10">
+              <h2 className="font-heading font-bold text-lg uppercase text-outback-charcoal">Order Details</h2>
+              <button onClick={() => setViewing(null)} disabled={acting}><X className="w-5 h-5" /></button>
             </div>
             <div className="p-6 space-y-4 text-sm">
               <div className="grid grid-cols-2 gap-4">
@@ -75,6 +114,7 @@ export default function AdminOrders() {
                 <div><span className="text-xs text-muted-foreground">Email</span><div>{viewing.customer_email}</div></div>
                 <div><span className="text-xs text-muted-foreground">Phone</span><div>{viewing.customer_phone || '—'}</div></div>
                 <div><span className="text-xs text-muted-foreground">Payment Method</span><div className="capitalize">{viewing.payment_method?.replace(/_/g, ' ') || '—'}</div></div>
+                {viewing.estimated_delivery && <div className="col-span-2"><span className="text-xs text-muted-foreground">Estimated Delivery</span><div className="font-medium">{viewing.estimated_delivery}</div></div>}
               </div>
               {viewing.shipping_address && (
                 <div><span className="text-xs text-muted-foreground">Shipping Address</span><div className="mt-1">{Object.values(viewing.shipping_address).join(', ')}</div></div>
@@ -90,12 +130,33 @@ export default function AdminOrders() {
                   ))}
                 </div>
               </div>
-              <div className="flex justify-between border-t pt-4">
-                <span className="font-heading font-bold uppercase">Total</span>
-                <span className="font-heading font-black text-xl">${(viewing.total || 0).toLocaleString()}</span>
+              <div className="space-y-1 text-sm border-t pt-4">
+                <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span className="font-mono">${(viewing.subtotal || 0).toLocaleString()}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Shipping</span><span className="font-mono">${(viewing.shipping_cost || 0).toLocaleString()}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground line-through">Taxes</span><span className="font-mono text-muted-foreground line-through">${(viewing.tax || 0).toLocaleString()}</span></div>
+                <div className="flex justify-between border-t pt-2"><span className="font-heading font-bold uppercase">Total</span><span className="font-heading font-black text-xl text-outback-red">${(viewing.total || 0).toLocaleString()}</span></div>
               </div>
-              <div className="flex gap-4">
-                <div className="flex-1"><label className="text-xs text-muted-foreground">Status</label><select value={viewing.status} onChange={e => updateStatus(viewing.id, 'status', e.target.value)} className="w-full h-10 px-3 border-2 border-outback-charcoal/10 rounded-lg text-sm">{STATUSES.map(s => <option key={s} value={s}>{s}</option>)}</select></div>
+
+              {/* Quick actions */}
+              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                <button
+                  onClick={() => verifyPayment(viewing)}
+                  disabled={acting || viewing.status === 'processing' || viewing.status === 'shipped' || viewing.status === 'delivered' || viewing.status === 'cancelled'}
+                  className="flex-1 h-11 bg-green-600 hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-heading font-bold uppercase text-xs tracking-wider rounded-lg flex items-center justify-center gap-2 transition-colors"
+                >
+                  {acting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />} Verify Payment → Processing
+                </button>
+                <button
+                  onClick={() => cancelOrder(viewing)}
+                  disabled={acting || viewing.status === 'cancelled'}
+                  className="flex-1 h-11 bg-outback-charcoal hover:bg-outback-red disabled:opacity-40 disabled:cursor-not-allowed text-white font-heading font-bold uppercase text-xs tracking-wider rounded-lg flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Ban className="w-4 h-4" /> Cancel &amp; Release Inventory
+                </button>
+              </div>
+
+              <div className="flex gap-4 pt-2">
+                <div className="flex-1"><label className="text-xs text-muted-foreground">Status</label><select value={viewing.status} onChange={e => updateStatus(viewing.id, 'status', e.target.value)} className="w-full h-10 px-3 border-2 border-outback-charcoal/10 rounded-lg text-sm capitalize">{STATUSES.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}</select></div>
                 <div className="flex-1"><label className="text-xs text-muted-foreground">Payment</label><select value={viewing.payment_status} onChange={e => updateStatus(viewing.id, 'payment_status', e.target.value)} className="w-full h-10 px-3 border-2 border-outback-charcoal/10 rounded-lg text-sm">{PAY_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}</select></div>
               </div>
               {viewing.tracking_number && <div><span className="text-xs text-muted-foreground">Tracking #</span><div className="font-mono">{viewing.tracking_number}</div></div>}

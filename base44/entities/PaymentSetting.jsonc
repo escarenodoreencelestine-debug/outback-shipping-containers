@@ -1,0 +1,37 @@
+{
+  "name": "PaymentSetting",
+  "type": "object",
+  "properties": {
+    "bank_name": {
+      "type": "string"
+    },
+    "account_name": {
+      "type": "string"
+    },
+    "account_number": {
+      "type": "string"
+    },
+    "routing_number": {
+      "type": "string",
+      "description": "Wire transfer routing number"
+    },
+    "ach_routing_number": {
+      "type": "string",
+      "description": "ACH routing number for ACH payments"
+    },
+    "payment_window_hours": {
+      "type": "number",
+      "default": 72
+    },
+    "notification_email": {
+      "type": "string",
+      "description": "Email to receive payment confirmation screenshots"
+    }
+  },
+  "required": [
+    "bank_name",
+    "account_name",
+    "account_number",
+    "routing_number"
+  ]
+}

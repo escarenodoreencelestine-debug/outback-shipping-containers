@@ -94,12 +94,8 @@ export default function Cart() {
                 <div className="flex justify-between"><span className="text-muted-foreground">Shipping</span><span className="font-mono text-xs text-muted-foreground">Calculated at checkout</span></div>
               </div>
 
-              {/* Nationwide Delivery Calculator */}
+              {/* ZIP Code Delivery Calculator */}
               <div className="mt-4">
-                <div className="flex items-center gap-1.5 mb-2">
-                  <MapPin className="w-3.5 h-3.5 text-outback-red" />
-                  <span className="font-heading font-bold text-xs uppercase tracking-wider text-outback-charcoal">Nationwide Delivery Estimator</span>
-                </div>
                 <ZipDeliveryCalculator zipCode={zipCode} setZipCode={setZipCode} price={total} />
               </div>
 

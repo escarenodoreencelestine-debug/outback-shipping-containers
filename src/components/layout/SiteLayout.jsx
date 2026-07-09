@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import CertificationsTrustBar from '@/components/shared/CertificationsTrustBar';
+import CartAddedPopup from '@/components/checkout/CartAddedPopup';
 
 export default function SiteLayout() {
   return (
@@ -13,6 +14,7 @@ export default function SiteLayout() {
       </main>
       <CertificationsTrustBar />
       <Footer />
+      <CartAddedPopup />
     </div>
   );
 }

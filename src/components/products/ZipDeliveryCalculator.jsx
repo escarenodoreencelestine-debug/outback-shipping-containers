@@ -36,19 +36,20 @@ export default function ZipDeliveryCalculator({ zipCode, setZipCode, price = 0 }
       <label className="font-heading font-bold text-xs uppercase tracking-wider text-outback-charcoal mb-2 flex items-center gap-1.5">
         <MapPin className="w-3.5 h-3.5 text-outback-red" /> ZIP Code Delivery Calculator
       </label>
-      <div className="flex gap-2">
+      <div className="flex gap-2 w-full">
         <input
           type="text"
+          inputMode="numeric"
           value={zipCode}
           onChange={(e) => handleChange(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleCheck()}
-          placeholder="Enter U.S. ZIP Code"
-          className="flex-1 h-11 px-3 border-2 border-outback-charcoal/10 rounded-none font-mono text-sm outline-none focus:border-outback-red transition-colors"
+          placeholder="Enter U.S. ZIP"
+          className="flex-1 min-w-0 h-11 px-3 border-2 border-outback-charcoal/10 rounded-none font-mono text-sm outline-none focus:border-outback-red transition-colors"
         />
         <button
           onClick={handleCheck}
           disabled={!zipCode}
-          className="h-11 px-5 bg-outback-charcoal text-white text-sm font-heading font-bold uppercase tracking-wider rounded-none hover:bg-outback-red transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          className="h-11 px-4 sm:px-5 shrink-0 whitespace-nowrap bg-outback-charcoal text-white text-sm font-heading font-bold uppercase tracking-wider rounded-none hover:bg-outback-red transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
           Check
         </button>

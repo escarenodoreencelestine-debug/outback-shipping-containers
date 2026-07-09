@@ -32,6 +32,7 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import AdminDashboard from '@/pages/admin/AdminDashboard';
 import AdminProducts from '@/pages/admin/AdminProducts';
 import AdminOrders from '@/pages/admin/AdminOrders';
+import AdminPaymentSettings from '@/pages/admin/AdminPaymentSettings';
 import AdminReviews from '@/pages/admin/AdminReviews';
 import AdminBlog from '@/pages/admin/AdminBlog';
 import AdminFAQs from '@/pages/admin/AdminFAQs';
@@ -101,6 +102,7 @@ const AuthenticatedApp = () => {
         <Route index element={<AdminDashboard />} />
         <Route path="products" element={<AdminProducts />} />
         <Route path="orders" element={<AdminOrders />} />
+        <Route path="payment-settings" element={<AdminPaymentSettings />} />
         <Route path="reviews" element={<AdminReviews />} />
         <Route path="blog" element={<AdminBlog />} />
         <Route path="faqs" element={<AdminFAQs />} />

@@ -1,0 +1,45 @@
+{
+  "name": "Cancel Overdue Orders",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 * * * *",
+      "one_time_date": null,
+      "timezone": "Africa/Douala",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "description": "Every hour, cancels orders still On Hold past the 72-hour payment window, releases reserved inventory, and emails the customer.",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "cancel_overdue_orders",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "cancel_overdue": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "cancelOverdueOrders",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Cancel overdue orders",
+            "description": "On Hold > 72h \u2192 cancelled, inventory released, customer emailed"
+          }
+        }
+      }
+    ]
+  }
+}
