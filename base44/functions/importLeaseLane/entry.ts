@@ -254,7 +254,7 @@ function parseDetail(html) {
     const reImg = /<img[^>]+src="([^"]+\/wp-content\/uploads\/[^"]+)"/g;
     while ((m = reImg.exec(html))) imgs.push(decodeEntities(m[1]));
   }
-  imgs = imgs.map(normalizeImg).filter((u) => /\/uploads\//.test(u) && /\.(jpe?g|png|webp)$/i.test(u) && !/logo|icon|payment|emoji|favicon|button|banner|badge|avatar|spinner|loader|credit|visa|mastercard|amex|discover|paypal|apple|recaptcha|checkout/i.test(u));
+  imgs = imgs.map(normalizeImg).filter((u) => /\/uploads\//.test(u) && /\.(jpe?g|png|webp|avif)$/i.test(u) && !/logo|icon|payment|emoji|favicon|button|banner|badge|avatar|spinner|loader|credit|visa|mastercard|amex|discover|paypal|apple|recaptcha|checkout/i.test(u));
   const uniqueImgs = [...new Set(imgs)];
 
   // Prices — source uses &#36; entity for $
