@@ -1,0 +1,58 @@
+{
+  "name": "ContainerFinderSubmission",
+  "type": "object",
+  "properties": {
+    "category": {
+      "type": "string",
+      "enum": [
+        "shipping",
+        "home",
+        "office",
+        "pool"
+      ]
+    },
+    "answers": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "customer_name": {
+      "type": "string"
+    },
+    "customer_email": {
+      "type": "string"
+    },
+    "customer_phone": {
+      "type": "string"
+    },
+    "matched_product_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "matched_product_names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "has_match": {
+      "type": "boolean",
+      "default": false
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "new",
+        "reviewed",
+        "quoted",
+        "closed"
+      ],
+      "default": "new"
+    }
+  },
+  "required": [
+    "category",
+    "answers"
+  ]
+}

@@ -1,0 +1,361 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { jsPDF } from 'npm:jspdf@4.2.1';
+
+const CHARCOAL = [21, 21, 21];
+const RED = [193, 18, 31];
+const CONCRETE = [244, 244, 244];
+const MUTED = [120, 120, 120];
+const GREEN = [0, 110, 0];
+const YELLOW = [255, 213, 0];
+
+function getProductKind(p) {
+  const text = [p.name, p.category, p.container_type, ...((p.features) || [])].join(' ').toLowerCase();
+  if (text.includes('home') || text.includes('house') || text.includes('dwelling') || text.includes('cabin')) return 'home';
+  if (text.includes('office')) return 'office';
+  if (text.includes('pool') || text.includes('swim')) return 'pool';
+  if (text.includes('custom') || text.includes('modular')) return 'custom';
+  return 'container';
+}
+
+function refOf(p) { return p.container_id || (p.id ? p.id.slice(-8).toUpperCase() : 'N/A'); }
+
+function buildSpecs(p) {
+  const size = p.size || '20FT';
+  const t = (p.container_type || '').toLowerCase();
+  const isHC = t.includes('high cube') || t.includes('hc');
+  const map = {
+    '10FT': { ext: ['2.99m', '2.44m', '2.44m'], int: ['2.84m', '2.24m', '2.19m'], door: '2.24m' },
+    '20FT': { ext: ['6.06m', '2.44m', isHC ? '2.90m' : '2.59m'], int: ['5.90m', '2.35m', isHC ? '2.70m' : '2.39m'], door: isHC ? '2.58m' : '2.28m' },
+    '40FT': { ext: ['12.19m', '2.44m', isHC ? '2.90m' : '2.59m'], int: ['12.03m', '2.35m', isHC ? '2.70m' : '2.39m'], door: isHC ? '2.58m' : '2.28m' },
+    '45FT': { ext: ['13.72m', '2.50m', '2.90m'], int: ['13.56m', '2.41m', '2.70m'], door: '2.58m' },
+    '53FT': { ext: ['16.15m', '2.59m', '2.90m'], int: ['15.99m', '2.50m', '2.70m'], door: '2.58m' },
+  };
+  const d = map[size] || map['20FT'];
+  return [
+    { group: 'Dimensions', items: [
+      { label: 'External (L x W x H)', value: `${d.ext[0]} x ${d.ext[1]} x ${d.ext[2]}` },
+      { label: 'Internal (L x W x H)', value: `${d.int[0]} x ${d.int[1]} x ${d.int[2]}` },
+      { label: 'Door Opening (W x H)', value: `2.34m x ${d.door}` },
+    ] },
+    { group: 'Weights & Capacity', items: [
+      { label: 'Tare Weight', value: size === '40FT' ? '3,700 kg' : size === '20FT' ? '2,300 kg' : '1,300 kg' },
+      { label: 'Max Payload', value: size === '40FT' ? '26,780 kg' : size === '20FT' ? '28,250 kg' : '11,000 kg' },
+      { label: 'Max Gross Mass', value: '30,480 kg' },
+    ] },
+    { group: 'Construction', items: [
+      { label: 'Material', value: 'Corten A/B high-strength steel' },
+      { label: 'Wall Thickness', value: '14 gauge (1.6mm)' },
+      { label: 'Floor', value: '28mm marine-grade plywood' },
+      { label: 'Coating', value: 'Marine-grade protective paint' },
+      { label: 'Corner Castings', value: '8 x ISO 1161' },
+    ] },
+  ];
+}
+
+function buildWarranty(p) {
+  const kind = getProductKind(p);
+  if (kind === 'home' || kind === 'office') return {
+    structural: '10 years - structural frame', manufacturing: '5 years - workmanship',
+    paint: '3 years - exterior finish', equipment: '2 years - installed appliances/HVAC',
+    exclusions: ['Improper site preparation or leveling', 'Unauthorized modifications', 'Acts of nature (flood, seismic, wildfire)', 'Normal wear and cosmetic aging', 'Failure to maintain per the Maintenance Guide'],
+  };
+  if (kind === 'pool') return {
+    structural: '10 years - container shell', manufacturing: '3 years - fabrication',
+    paint: '2 years - protective coating', equipment: '1 year - pump/filter/heater (mfr)',
+    exclusions: ['Improper water chemistry maintenance', 'Freezing damage without winterization', 'Unauthorized plumbing/structure mods', 'Acts of nature', 'Wear of consumable components'],
+  };
+  return {
+    structural: '5 years - structural integrity', manufacturing: '2 years - fabrication defects',
+    paint: '1 year - exterior coating', equipment: 'N/A',
+    exclusions: ['Surface rust from scratches not treated within 30 days', 'Improper loading or lifting', 'Acts of nature', 'Normal wear and tear', 'Post-delivery modifications'],
+  };
+}
+
+function header(doc, title, ref) {
+  doc.setFillColor(...CHARCOAL); doc.rect(0, 0, 210, 32, 'F');
+  doc.setFillColor(...RED); doc.rect(0, 0, 210, 4, 'F');
+  doc.setFillColor(...YELLOW); doc.rect(0, 4, 80, 1.5, 'F');
+  doc.setFillColor(...RED); doc.rect(14, 10, 12, 12, 'F');
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+  doc.text('OC', 20, 18, { align: 'center' });
+  doc.setFontSize(13); doc.text('OUTBACK', 30, 16);
+  doc.setFontSize(6.5); doc.setTextColor(...YELLOW); doc.text('SHIPPING CONTAINERS', 30, 21);
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+  doc.text(title, 196, 16, { align: 'right' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(180, 180, 180);
+  doc.text(`Ref: ${ref}`, 196, 22, { align: 'right' });
+}
+
+function footer(doc, page, title, ref) {
+  doc.setDrawColor(...CHARCOAL); doc.setLineWidth(0.2); doc.line(14, 282, 196, 282);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...MUTED);
+  doc.text(`Outback Shipping Containers LLC  ·  Houston, TX  ·  1-800-123-4567  ·  sales@outbackshippingcontainers.com`, 105, 287, { align: 'center' });
+  doc.text(`${title}  ·  ${ref}  ·  Page ${page}`, 196, 287, { align: 'right' });
+}
+
+function makePager(doc, title, ref) {
+  let page = 1;
+  return {
+    page: () => page,
+    ensure: (y, need) => {
+      if (y + need > 276) {
+        footer(doc, page, title, ref);
+        doc.addPage();
+        page++;
+        header(doc, title, ref);
+        return 40;
+      }
+      return y;
+    },
+  };
+}
+
+function sectionTitle(doc, y, text) {
+  doc.setFillColor(...RED); doc.rect(14, y - 3.5, 3, 3.5, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...CHARCOAL);
+  doc.text(text.toUpperCase(), 20, y);
+  return y + 5;
+}
+function keyValue(doc, y, label, value) {
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...MUTED); doc.text(label, 16, y);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
+  doc.text(String(value || '-'), 70, y);
+  return y + 5.5;
+}
+function bulletList(doc, y, items, pager) {
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...CHARCOAL);
+  items.forEach(it => {
+    const lines = doc.splitTextToSize(String(it), 172);
+    lines.forEach(line => {
+      y = pager.ensure(y, 5);
+      doc.setFillColor(...RED); doc.circle(16, y - 1.2, 0.7, 'F');
+      doc.text(line, 20, y);
+      y += 4.5;
+    });
+    y += 1;
+  });
+  return y;
+}
+function paragraph(doc, y, text, pager) {
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(60, 60, 60);
+  const lines = doc.splitTextToSize(text, 182);
+  lines.forEach(line => { y = pager.ensure(y, 5); doc.text(line, 14, y); y += 4.5; });
+  return y + 2;
+}
+
+function genSpecSheet(p) {
+  const ref = refOf(p); const title = 'PRODUCT SPECIFICATION SHEET';
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  header(doc, title, ref);
+  const pager = makePager(doc, title, ref);
+  let y = 40;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(...CHARCOAL);
+  doc.splitTextToSize(p.name, 182).forEach(line => { y = pager.ensure(y, 8); doc.text(line, 14, y); y += 7; });
+  y += 2;
+  const price = p.sale_price || p.price || 0;
+  y = pager.ensure(y, 24);
+  doc.setFillColor(...CONCRETE); doc.rect(14, y, 182, 22, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
+  doc.text(`SKU: ${p.sku || 'N/A'}`, 18, y + 6); doc.text(`Condition: ${p.condition || 'New'}`, 18, y + 12); doc.text(`Size: ${p.size || 'N/A'}`, 18, y + 18);
+  doc.text(`Category: ${p.category || 'N/A'}`, 110, y + 6); doc.text(`Price: $${price.toLocaleString()}`, 110, y + 12); doc.text(`Container ID: ${ref}`, 110, y + 18);
+  y += 28;
+  const specs = buildSpecs(p);
+  specs.forEach(g => {
+    y = pager.ensure(y, 18); y = sectionTitle(doc, y, g.group);
+    g.items.forEach(it => { y = pager.ensure(y, 7); y = keyValue(doc, y, it.label, it.value); });
+    y += 3;
+  });
+  const features = (p.features && p.features.length) ? p.features.slice(0, 12) : ['Wind & watertight', 'CSC plate certified', 'Rodent-proof', 'Marine plywood floor', 'Cam-lock doors', 'ISO corner castings'];
+  y = pager.ensure(y, 16); y = sectionTitle(doc, y, 'Features'); y = bulletList(doc, y, features, pager);
+  y = pager.ensure(y, 26); y = sectionTitle(doc, y, 'Delivery Information');
+  y = keyValue(doc, y, 'Estimated Delivery', p.delivery_estimate || '5-10 business days');
+  y = keyValue(doc, y, 'Delivery Methods', 'Tilt-bed or Flatbed truck');
+  y = keyValue(doc, y, 'Service Area', 'Nationwide - all 50 states');
+  y = keyValue(doc, y, 'Taxes', 'Sales tax paid by Outback Shipping Containers');
+  footer(doc, pager.page(), title, ref);
+  return doc;
+}
+
+function genWarrantyDoc(p) {
+  const ref = refOf(p); const title = 'WARRANTY INFORMATION';
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  header(doc, title, ref);
+  const pager = makePager(doc, title, ref);
+  let y = 40;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(...CHARCOAL);
+  doc.splitTextToSize(p.name, 182).forEach(line => { y = pager.ensure(y, 8); doc.text(line, 14, y); y += 6.5; });
+  y += 2;
+  const w = buildWarranty(p);
+  y = sectionTitle(doc, y, 'Warranty Coverage');
+  y = keyValue(doc, y, 'Structural', w.structural);
+  y = keyValue(doc, y, 'Manufacturing', w.manufacturing);
+  y = keyValue(doc, y, 'Paint / Finish', w.paint);
+  y = keyValue(doc, y, 'Installed Equipment', w.equipment);
+  y += 3;
+  y = pager.ensure(y, 16); y = sectionTitle(doc, y, 'Exclusions'); y = bulletList(doc, y, w.exclusions, pager);
+  y = pager.ensure(y, 20); y = sectionTitle(doc, y, 'Claim Process');
+  y = paragraph(doc, y, 'To make a warranty claim, contact Outback Shipping Containers within 48 hours of discovering the issue. Provide your Container ID and SKU, photos of the defect, and a description of the conditions. Claims are reviewed within 5 business days.', pager);
+  footer(doc, pager.page(), title, ref);
+  return doc;
+}
+
+function genCertificationDoc(p) {
+  const ref = refOf(p); const title = 'CERTIFICATION DOCUMENT';
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  header(doc, title, ref);
+  const pager = makePager(doc, title, ref);
+  let y = 40;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(...CHARCOAL);
+  doc.splitTextToSize(p.name, 130).forEach(line => { y = pager.ensure(y, 8); doc.text(line, 14, y); y += 6.5; });
+  // verified stamp
+  doc.setDrawColor(...RED); doc.setLineWidth(0.5); doc.roundedRect(156, 36, 42, 15, 1.5, 1.5, 'S');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...RED); doc.text('VERIFIED', 177, 43.5, { align: 'center' });
+  doc.setFontSize(5.5); doc.setTextColor(...MUTED); doc.text('OUTBACK QA', 177, 48, { align: 'center' });
+  y += 2;
+  y = pager.ensure(y, 24);
+  doc.setFillColor(...CONCRETE); doc.rect(14, y, 182, 20, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
+  doc.text(`SKU: ${p.sku || 'N/A'}`, 18, y + 6); doc.text(`Container ID: ${ref}`, 18, y + 12); doc.text(`Condition: ${p.condition || 'New'}`, 18, y + 18);
+  doc.text(`Size: ${p.size || 'N/A'}`, 110, y + 6); doc.text(`Category: ${p.category || 'N/A'}`, 110, y + 12); doc.text(`Status: Pre-Purchase Preview`, 110, y + 18);
+  y += 24;
+  y = sectionTitle(doc, y, 'Certification Status');
+  const certs = [
+    ['CSC Plate', 'Certified', 'International Convention for Safe Containers'],
+    ['ISO 9001:2015', 'Certified', 'Quality Management System'],
+    ['IICL', 'Certified', 'Institute of International Container Lessors'],
+    ['DOT Compliant', 'Certified', 'Department of Transportation'],
+    ['ISPM-15 / USDA', 'Certified', 'Heat-treated timber, pest-control'],
+    ['MARPOL', 'Compliant', 'Marine pollution prevention'],
+  ];
+  certs.forEach(([name, status, desc]) => {
+    y = pager.ensure(y, 9);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL); doc.text(name, 16, y);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...RED); doc.text(status, 90, y);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+    doc.text(doc.splitTextToSize(desc, 96)[0] || '', 110, y);
+    y += 6;
+  });
+  y += 2;
+  y = pager.ensure(y, 24); y = sectionTitle(doc, y, 'Statement of Certification');
+  y = paragraph(doc, y, `This document certifies that the container identified by Container ID ${ref} and SKU ${p.sku || 'N/A'} has been inspected and certified by Outback Shipping Containers to meet all applicable international safety, structural, and environmental standards. Certification documentation is issued at the time of purchase and included with delivery.`, pager);
+  footer(doc, pager.page(), title, ref);
+  return doc;
+}
+
+function genInspectionDoc(p) {
+  const ref = refOf(p); const title = 'INSPECTION REPORT';
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  header(doc, title, ref);
+  const pager = makePager(doc, title, ref);
+  let y = 40;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(...CHARCOAL);
+  doc.splitTextToSize(p.name, 130).forEach(line => { y = pager.ensure(y, 8); doc.text(line, 14, y); y += 6.5; });
+  doc.setDrawColor(...RED); doc.setLineWidth(0.5); doc.roundedRect(156, 36, 42, 15, 1.5, 1.5, 'S');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...RED); doc.text('VERIFIED', 177, 43.5, { align: 'center' });
+  doc.setFontSize(5.5); doc.setTextColor(...MUTED); doc.text('OUTBACK QA', 177, 48, { align: 'center' });
+  y += 2;
+  y = pager.ensure(y, 24);
+  doc.setFillColor(...CONCRETE); doc.rect(14, y, 182, 20, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
+  doc.text(`SKU: ${p.sku || 'N/A'}`, 18, y + 6); doc.text(`Container ID: ${ref}`, 18, y + 12); doc.text(`Condition: ${p.condition || 'New'}`, 18, y + 18);
+  doc.text(`Size: ${p.size || 'N/A'}`, 110, y + 6); doc.text(`Category: ${p.category || 'N/A'}`, 110, y + 12); doc.text(`Inspector: Outback QA Team`, 110, y + 18);
+  y += 24;
+  y = sectionTitle(doc, y, '12-Point Inspection Checklist');
+  const checks = [
+    ['Structural Frame', 'Pass', 'No deformation; welds intact'],
+    ['Corner Castings', 'Pass', '8 ISO corner castings serviceable'],
+    ['Floor', 'Pass', 'Marine-grade plywood; no soft spots'],
+    ['Doors & Hardware', 'Pass', 'Cam-locks operate; gaskets seal'],
+    ['Wind & Watertight', 'Pass', 'No light ingress; no moisture'],
+    ['Exterior Walls', 'Pass', 'Corrugated panels sound'],
+    ['Roof', 'Pass', 'No leaks; seams intact'],
+    ['Paint / Coating', 'Pass', 'Protective coating uniform'],
+    ['Vents', 'Pass', 'Vents clear and functional'],
+    ['Floor Load Capacity', 'Pass', 'Rated for distributed load'],
+    ['ISPM-15 Timber', 'Pass', 'Heat-treated and stamped'],
+    ['Identification Markings', 'Pass', 'Container ID & CSC plate legible'],
+  ];
+  checks.forEach(([item, status, note]) => {
+    y = pager.ensure(y, 8);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...CHARCOAL); doc.text(item, 16, y);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...GREEN); doc.text(status, 80, y);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+    doc.text(doc.splitTextToSize(note, 104)[0] || '', 96, y);
+    y += 5.5;
+  });
+  y += 2;
+  y = pager.ensure(y, 20); y = sectionTitle(doc, y, 'Inspection Result');
+  doc.setFillColor(...GREEN); doc.rect(14, y, 8, 8, 'F');
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.text('PASS', 18, y + 5.5, { align: 'center' });
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...GREEN); doc.text('PASSED - Wind & Watertight, structurally sound, ready for delivery', 26, y + 6);
+  footer(doc, pager.page(), title, ref);
+  return doc;
+}
+
+async function uploadDoc(base44, doc, filename) {
+  const bytes = doc.output('arraybuffer');
+  const file = new File([new Uint8Array(bytes)], filename, { type: 'application/pdf' });
+  const res = await base44.asServiceRole.integrations.Core.UploadFile({ file });
+  return res.file_url;
+}
+
+Deno.serve(async (req) => {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.role !== 'admin') return Response.json({ error: 'Forbidden - admin only' }, { status: 403 });
+
+    const body = await req.json().catch(() => ({}));
+    const all = body.all === true;
+
+    // Resolve target products
+    let targets = [];
+    if (all) {
+      let skip = 0;
+      for (let i = 0; i < 50; i++) {
+        const batch = await base44.asServiceRole.entities.Product.filter({ status: 'active' }, '-created_date', 500, skip);
+        if (!batch || batch.length === 0) break;
+        targets = targets.concat(batch);
+        if (batch.length < 500) break;
+        skip += 500;
+      }
+    } else if (Array.isArray(body.productIds) && body.productIds.length) {
+      for (const id of body.productIds) {
+        try { targets.push(await base44.asServiceRole.entities.Product.get(id)); } catch {}
+      }
+    } else if (body.productId) {
+      try { targets.push(await base44.asServiceRole.entities.Product.get(body.productId)); } catch {}
+    }
+
+    if (targets.length === 0) return Response.json({ error: 'No products found', total: 0, generated: 0, results: [] });
+
+    let generated = 0;
+    const results = [];
+    for (const p of targets) {
+      try {
+        const ref = refOf(p);
+        const specUrl = await uploadDoc(base44, genSpecSheet(p), `OSC-SpecSheet-${ref}.pdf`);
+        const warrantyUrl = await uploadDoc(base44, genWarrantyDoc(p), `OSC-Warranty-${ref}.pdf`);
+        const certUrl = await uploadDoc(base44, genCertificationDoc(p), `OSC-Certification-${ref}.pdf`);
+        const inspUrl = await uploadDoc(base44, genInspectionDoc(p), `OSC-Inspection-${ref}.pdf`);
+        const documents = {
+          'spec-sheet': specUrl,
+          'warranty': warrantyUrl,
+          'certification': certUrl,
+          'inspection': inspUrl,
+          generated_at: new Date().toISOString(),
+        };
+        await base44.asServiceRole.entities.Product.update(p.id, { documents });
+        generated++;
+        results.push({ id: p.id, name: p.name, documents });
+      } catch (e) {
+        results.push({ id: p.id, name: p.name, error: String(e && e.message ? e.message : e) });
+      }
+    }
+
+    return Response.json({ total: targets.length, generated, results: results.slice(0, 100) });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+});

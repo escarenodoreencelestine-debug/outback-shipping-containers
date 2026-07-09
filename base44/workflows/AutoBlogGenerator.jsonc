@@ -1,0 +1,45 @@
+{
+  "name": "Auto Blog Post Generator",
+  "description": "Automatically generates and publishes trending shipping container blog posts twice daily at 10 AM and 3 PM CST using AI with web search context",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "auto_blog_generator",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "generate_post": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "generateBlogPost",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Generate blog post",
+            "description": "Auto-generate trending post"
+          }
+        }
+      }
+    ]
+  },
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 10,15 * * *",
+      "one_time_date": null,
+      "timezone": "America/Chicago",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  }
+}

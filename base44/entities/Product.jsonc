@@ -1,0 +1,134 @@
+{
+  "name": "Product",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "sku": {
+      "type": "string"
+    },
+    "container_id": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "short_description": {
+      "type": "string"
+    },
+    "price": {
+      "type": "number"
+    },
+    "sale_price": {
+      "type": "number"
+    },
+    "category": {
+      "type": "string"
+    },
+    "condition": {
+      "type": "string",
+      "enum": [
+        "New",
+        "Used",
+        "Refurbished",
+        "Like New"
+      ]
+    },
+    "size": {
+      "type": "string",
+      "enum": [
+        "10FT",
+        "20FT",
+        "40FT",
+        "45FT",
+        "53FT"
+      ]
+    },
+    "container_type": {
+      "type": "string"
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "specifications": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "dimensions": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "weight": {
+      "type": "string"
+    },
+    "applications": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "draft",
+        "sold_out"
+      ],
+      "default": "active"
+    },
+    "featured": {
+      "type": "boolean",
+      "default": false
+    },
+    "best_seller": {
+      "type": "boolean",
+      "default": false
+    },
+    "new_arrival": {
+      "type": "boolean",
+      "default": false
+    },
+    "stock_quantity": {
+      "type": "number",
+      "default": 0
+    },
+    "rating": {
+      "type": "number",
+      "default": 0
+    },
+    "review_count": {
+      "type": "number",
+      "default": 0
+    },
+    "warranty": {
+      "type": "string"
+    },
+    "delivery_estimate": {
+      "type": "string"
+    },
+    "documents": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Auto-generated, product-specific PDF document URLs (spec-sheet, warranty, certification, inspection) keyed by document key, plus generated_at timestamp."
+    }
+  },
+  "required": [
+    "name",
+    "price",
+    "category",
+    "condition"
+  ]
+}
