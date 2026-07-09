@@ -9,7 +9,7 @@ function getProductKind(p) {
   return 'container';
 }
 
-const SIZE_CODE = { '10FT': '10', '20FT': '20', '40FT': '40', '45FT': '45', '53FT': '53' };
+const SIZE_CODE = { '10FT': '10', '16FT': '16', '20FT': '20', '30FT': '30', '40FT': '40', '45FT': '45', '53FT': '53' };
 
 function typeCode(p) {
   const t = (p.container_type || '').toLowerCase();

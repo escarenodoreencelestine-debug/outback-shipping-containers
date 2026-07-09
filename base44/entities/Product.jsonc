@@ -42,7 +42,9 @@
       "type": "string",
       "enum": [
         "10FT",
+        "16FT",
         "20FT",
+        "30FT",
         "40FT",
         "45FT",
         "53FT"
