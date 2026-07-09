@@ -130,6 +130,14 @@ function buildSpecifications(size, type, dims) {
   };
   return spec;
 }
+function cleanTitle(t) {
+  return (t || '')
+    .replace(/^\*+\s*UNIQUE\s*\*+\s*/i, '')
+    .replace(/\*+/g, '')
+    .replace(/\s*-\s*-/g, ' – ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 function parseDimensions(title) {
   const m = (title || '').match(/(\d+)\s*[′\']\s*x\s*(\d+)\s*[′\']\s*x\s*([\d.]+)\s*[′\']/i);
   if (!m) return null;
@@ -337,7 +345,7 @@ Deno.serve(async (req) => {
         const r = await fetch(card.url, { headers: { 'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': 'en-US,en;q=0.9' } });
         if (r.ok) { const dhtml = await r.text(); det = parseDetail(dhtml); }
 
-        const title = det.title || decodeURIComponent((card.url.split('/product/')[1] || '').replace(/\/$/, '')).replace(/-/g, ' ');
+        const title = cleanTitle(det.title || decodeURIComponent((card.url.split('/product/')[1] || '').replace(/\/$/, '')).replace(/-/g, ' '));
         const price = det.price || card.price || 0;
         const containerId = det.containerId || card.containerId || '';
         const tags = [...new Set([...(det.tags || []), ...(card.tags || [])])];
