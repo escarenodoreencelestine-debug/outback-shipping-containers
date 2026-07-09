@@ -61,6 +61,7 @@ function genSku(p, set) {
 
 const BAD_KW = ['detail', 'close-up', 'closeup', 'diagram', 'schematic', 'floor-plan', 'floorplan', 'drawing', 'label', 'logo', 'spec-sheet', 'specsheet', 'datasheet', 'chart', 'icon', 'texture', 'weld', 'hinge', 'lock', 'vent', 'blueprint'];
 const GOOD_KW = ['hero', 'main', 'front', 'side', 'exterior', 'full', 'yard', 'port', 'overview', 'whole', 'complete', 'angle'];
+const PAGE_CHROME_KW = ['logo', 'favicon', 'icon', 'button', 'banner', 'nav', 'header', 'footer', 'sprite', 'placeholder', 'marker', 'pin', 'arrow', 'social', 'payment', 'credit-card', 'ssl', 'trust', 'certif', 'badge-seal', 'outback-storage-containers-logo'];
 
 function selectFeatured(p) {
   const images = (p.images || []).filter(url => {
