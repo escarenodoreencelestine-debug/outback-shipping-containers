@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Star, Camera, X, Check, Loader2, MessageSquare } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
+import ReviewPhotos from '@/components/products/ReviewPhotos';
 
 function StarRating({ rating, setRating, readOnly = false, size = 'w-5 h-5' }) {
   const [hover, setHover] = useState(0);
@@ -223,11 +224,7 @@ export default function ProductReviews({ productId, productName }) {
               {review.title && <h5 className="font-heading font-bold text-sm text-outback-charcoal mt-2">{review.title}</h5>}
               <p className="text-sm text-muted-foreground mt-1 leading-relaxed">{review.content}</p>
               {review.photos?.length > 0 && (
-                <div className="flex gap-2 mt-3">
-                  {review.photos.map((photo, i) => (
-                    <img key={i} src={photo} alt="" className="w-20 h-20 object-cover border border-outback-charcoal/10" />
-                  ))}
-                </div>
+                <ReviewPhotos photos={review.photos} customerName={review.customer_name} />
               )}
             </div>
           ))}
