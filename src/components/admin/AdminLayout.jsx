@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, ShoppingCart, Star, FileText, HelpCircle, Ticket, FolderTree, Mail, Users, Menu, X, ArrowLeft, LogOut, Search, Landmark, Receipt } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingCart, Star, FileText, HelpCircle, Ticket, FolderTree, Mail, Users, Menu, X, ArrowLeft, LogOut, Search, Landmark, Receipt, Building2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 
 const NAV = [
@@ -17,6 +17,7 @@ const NAV = [
   { label: 'Subscribers', path: '/admin/subscribers', icon: Users },
   { label: 'Finder Leads', path: '/admin/finder-leads', icon: Search },
   { label: 'Quote Generator', path: '/admin/quotes', icon: Receipt },
+  { label: 'Company Profiles', path: '/admin/company-profiles', icon: Building2 },
 ];
 
 export default function AdminLayout() {

@@ -1,8 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { jsPDF } from 'npm:jspdf@4.2.1';
 
-const CHARCOAL = [30, 30, 30];
-const RED = [226, 11, 19];
+let CHARCOAL = [21, 21, 21];
+let RED = [193, 18, 31];
 const LIGHT_GRAY = [248, 249, 250];
 const MUTED = [108, 117, 125];
 const WHITE = [255, 255, 255];
@@ -95,7 +95,11 @@ function buildQuotePDF(data) {
   const client = data.client || {};
   const items = data.items || [];
   const delivery = data.delivery || {};
-  const quoteNum = data.quote_number || ('LLC-Q-' + Date.now().toString().slice(-6));
+  const brandKey = company.brand_key || 'outback';
+  if (brandKey === 'leaselane') { CHARCOAL = [30, 30, 30]; RED = [226, 11, 19]; }
+  else { CHARCOAL = [21, 21, 21]; RED = [193, 18, 31]; }
+  const qPrefix = brandKey === 'leaselane' ? 'LLC-Q-' : 'OSC-Q-';
+  const quoteNum = data.quote_number || (qPrefix + Date.now().toString().slice(-6));
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const validDays = data.validity_days || 30;
   const validUntil = new Date(Date.now() + validDays * 86400000).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -317,6 +321,9 @@ function buildQuotePDF(data) {
 }
 
 function quoteEmailHtml({ data, company, client, quoteNum, total, downloadUrl }) {
+  const isLL = (company.brand_key || 'outback') === 'leaselane';
+  const darkHex = isLL ? '#1E1E1E' : '#151515';
+  const redHex = isLL ? '#E20B13' : '#C1121F';
   const items = (data.items || []).map(i =>
     '<tr>' +
     '<td style="padding:10px 12px;border:1px solid #e5e5e5;font-family:Arial,sans-serif;font-size:13px;color:#151515;">' + i.name + ' <span style="color:#888;">x' + (i.qty || 1) + '</span></td>' +
@@ -324,7 +331,7 @@ function quoteEmailHtml({ data, company, client, quoteNum, total, downloadUrl })
     '</tr>'
   ).join('');
 
-  return '<div style="max-width:600px;margin:0 auto;font-family:Arial,sans-serif;">' +
+  const html = '<div style="max-width:600px;margin:0 auto;font-family:Arial,sans-serif;">' +
     '<div style="background:#1E1E1E;padding:20px;text-align:left;">' +
     '<div style="display:inline-block;background:#E20B13;color:#fff;font-weight:bold;font-size:13px;padding:6px 10px;">' + (company.logo_text || 'LL') + '</div>' +
     '<span style="color:#fff;font-weight:bold;font-size:14px;margin-left:10px;vertical-align:middle;">' + (company.name || 'LEASE LANE CONTAINERS LLC') + '</span>' +
@@ -355,6 +362,7 @@ function quoteEmailHtml({ data, company, client, quoteNum, total, downloadUrl })
     '</div>' +
     '<p style="color:#888;font-size:11px;line-height:1.5;margin:18px 0 0;">' + (company.name || 'Lease Lane Containers LLC') + ' &nbsp;|&nbsp; ' + (company.address || '') + '<br>' + (company.phone || '') + ' &nbsp;|&nbsp; ' + (company.email || '') + ' &nbsp;|&nbsp; ' + (company.website || '') + '</p>' +
     '</div></div>';
+  return html.replaceAll('#1E1E1E', darkHex).replaceAll('#151515', darkHex).replaceAll('#E20B13', redHex).replaceAll('#C1121F', redHex);
 }
 
 Deno.serve(async (req) => {
@@ -374,7 +382,8 @@ Deno.serve(async (req) => {
     const sendEmail = body.send_email === true;
     const company = data.company;
     const client = data.client;
-    const quoteNum = data.quote_number || ('LLC-Q-' + Date.now().toString().slice(-6));
+    const qPrefix = (company.brand_key || 'outback') === 'leaselane' ? 'LLC-Q-' : 'OSC-Q-';
+    const quoteNum = data.quote_number || (qPrefix + Date.now().toString().slice(-6));
 
     const subtotal = data.items.reduce((s, i) => s + (i.unit_price || 0) * (i.qty || 1), 0);
     const total = data.total || (subtotal + (data.shipping_cost || 0) - (data.discount || 0) + (data.tax || 0));
@@ -390,9 +399,9 @@ Deno.serve(async (req) => {
       const emailBody = quoteEmailHtml({ data, company, client, quoteNum, total, downloadUrl: fileUrl });
       await base44.asServiceRole.integrations.Core.SendEmail({
         to: client.email,
-        subject: 'Your Quotation ' + quoteNum + ' - ' + (company.name || 'Lease Lane Containers'),
+        subject: 'Your Quotation ' + quoteNum + ' - ' + (company.name || 'Outback Shipping Containers'),
         body: emailBody,
-        from_name: company.name || 'Lease Lane Containers',
+        from_name: company.name || 'Outback Shipping Containers',
       });
       emailed = true;
     }

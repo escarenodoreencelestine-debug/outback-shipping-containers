@@ -1,0 +1,59 @@
+{
+  "name": "CompanyProfile",
+  "type": "object",
+  "properties": {
+    "brand_key": {
+      "type": "string",
+      "enum": [
+        "outback",
+        "leaselane"
+      ],
+      "description": "Unique brand identifier"
+    },
+    "company_name": {
+      "type": "string"
+    },
+    "logo_text": {
+      "type": "string",
+      "description": "Short logo abbreviation (2-3 chars) shown in the quote header"
+    },
+    "founder_name": {
+      "type": "string"
+    },
+    "founder_title": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "address": {
+      "type": "string"
+    },
+    "website": {
+      "type": "string"
+    },
+    "duns": {
+      "type": "string",
+      "description": "D-U-N-S business identifier number"
+    },
+    "ein": {
+      "type": "string",
+      "description": "Employer Identification Number"
+    },
+    "payment_terms": {
+      "type": "string",
+      "description": "Default payment terms text shown on generated quotes"
+    },
+    "is_default": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": [
+    "brand_key",
+    "company_name"
+  ]
+}
