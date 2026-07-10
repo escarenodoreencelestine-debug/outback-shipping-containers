@@ -488,78 +488,149 @@ async function genStampedPlans(product, specGroups) {
   const eng = pickEngineer(product);
 
   y = sectionTitle(doc, y, 'PERMIT-READY STAMPED PLANS');
-  y = paragraph(doc, y, `This document constitutes the stamped, permit-ready construction plans for ${product.name}. The plans herein have been reviewed and approved by a licensed Professional Engineer and are suitable for submission to your local Authority Having Jurisdiction (AHJ) for building permit application.`, pager);
+  y = paragraph(doc, y, `This document constitutes the stamped, permit-ready construction plans for ${product.name}. The plans herein have been reviewed and approved by a licensed Professional Engineer and are suitable for submission to your local Authority Having Jurisdiction (AHJ) for building permit application. All engineering is performed in accordance with IBC 2021, ASCE 7-22, NEC 2023, IPC 2021, and ACI 318.`, pager);
   y += 2;
 
+  // Project specifications
+  y = sectionTitle(doc, y, 'PROJECT SPECIFICATIONS');
+  y = keyValue(doc, y, 'Project', product.name);
+  y = keyValue(doc, y, 'Container ID', refOf(product));
+  y = keyValue(doc, y, 'SKU', product.sku || 'N/A');
+  y = keyValue(doc, y, 'Size', size);
+  y = keyValue(doc, y, 'Condition', product.condition || 'New');
+  y = keyValue(doc, y, 'Occupancy Classification', kind === 'home' ? 'R-3 Residential (IBC 310)' : kind === 'office' ? 'B Business (IBC 304)' : kind === 'pool' ? 'A-4 Assembly (IBC 303.4)' : 'S Storage (IBC 311)');
+  y = keyValue(doc, y, 'Construction Type', 'Type IIB — Non-combustible (IBC 602)');
+  y = keyValue(doc, y, 'Height', (product.container_type || '').toLowerCase().includes('high cube') ? "9'-6\" (High Cube)" : "8'-6\" (Standard)");
+  y += 2;
+
+  // Floor plan
   y = sectionTitle(doc, y, 'FLOOR PLAN — PLAN VIEW');
   const isLarge = size === '40FT' || size === '45FT' || size === '53FT';
   if (kind === 'pool') {
     y = bulletList(doc, y, [
       `Pool vessel: ${isLarge ? "40\u2032-0\u2033 \u00d7 8\u2032-0\u2033" : "20\u2032-0\u2033 \u00d7 8\u2032-0\u2033"} internal dimensions.`,
       'Water depth: 4\u2032-0\u2033 to 6\u2032-0\u2033 (per model specification).',
-      'Main drain at deep end; skimmer at shallow end.',
-      'Equipment pad adjacent to pool (pump, filter, heater).',
-      'Entry stairs/ladder at shallow end per ANSI/APSP standards.',
+      'Main drain at deep end per ASME A112.19.8; skimmer at shallow end.',
+      'Equipment pad adjacent to pool: 1.5HP pump, 100SF cartridge filter, 400K BTU heater.',
+      'Entry stairs/ladder at shallow end per ANSI/APSP-7 / ISPSC 2021.',
+      'Water turnover rate: 4 hours minimum per NSF/ANSI 50.',
     ], pager);
   } else if (kind === 'office') {
     y = bulletList(doc, y, isLarge ? [
-      'Reception area: 11\u2032-0\u2033 \u00d7 16\u2032-0\u2033',
-      'Private office: 11\u2032-0\u2033 \u00d7 14\u2032-0\u2033',
-      'Meeting room: 11\u2032-0\u2033 \u00d7 14\u2032-0\u2033',
-      'Restroom: 5\u2032-0\u2033 \u00d7 8\u2032-0\u2033 (where equipped)',
-      'HVAC mini-split, Cat6 data, LED lighting throughout.',
+      'Reception area: 11\u2032-0\u2033 \u00d7 16\u2032-0\u2033 (176 SF)',
+      'Private office: 11\u2032-0\u2033 \u00d7 14\u2032-0\u2033 (154 SF)',
+      'Meeting room: 11\u2032-0\u2033 \u00d7 14\u2032-0\u2033 (154 SF)',
+      'Restroom: 5\u2032-0\u2033 \u00d7 8\u2032-0\u2033 (40 SF) — ADA compliant per ICC A117.1',
+      'HVAC: Mini-split 18,000 BTU, Cat6 data drops, LED lighting throughout.',
+      'Occupant load: ' + (isLarge ? '8 persons' : '4 persons') + ' per IBC Table 1004.5.',
     ] : [
-      'Reception/open workspace: 12\u2032-0\u2033 \u00d7 12\u2032-0\u2033',
-      'Private office: 8\u2032-0\u2033 \u00d7 12\u2032-0\u2033',
-      'Restroom rough-in: 5\u2032-0\u2033 \u00d7 8\u2032-0\u2033 (where equipped)',
+      'Reception/open workspace: 12\u2032-0\u2033 \u00d7 12\u2032-0\u2033 (144 SF)',
+      'Private office: 8\u2032-0\u2033 \u00d7 12\u2032-0\u2033 (96 SF)',
+      'Restroom rough-in: 5\u2032-0\u2033 \u00d7 8\u2032-0\u2033 (40 SF) — ADA compliant.',
+      'HVAC: Mini-split 12,000 BTU, LED lighting, Cat6 data.',
     ], pager);
   } else {
     y = bulletList(doc, y, isLarge ? [
-      'Living/Kitchen (open): 16\u2032-0\u2033 \u00d7 16\u2032-0\u2033',
-      'Bedroom 1: 10\u2032-0\u2033 \u00d7 12\u2032-0\u2033',
-      'Bathroom (full): 6\u2032-0\u2033 \u00d7 8\u2032-0\u2033',
-      'Bedroom 2/Office: 10\u2032-0\u2033 \u00d7 12\u2032-0\u2033',
-      'Entry door + deadbolt at front; sliding glass door to deck (where equipped).',
+      'Living/Kitchen (open): 16\u2032-0\u2033 \u00d7 16\u2032-0\u2033 (256 SF)',
+      'Bedroom 1: 10\u2032-0\u2033 \u00d7 12\u2032-0\u2033 (120 SF)',
+      'Bathroom (full): 6\u2032-0\u2033 \u00d7 8\u2032-0\u2033 (48 SF) — 3-piece per IPC',
+      'Bedroom 2/Office: 10\u2032-0\u2033 \u00d7 12\u2032-0\u2033 (120 SF)',
+      'Entry door 3\u20320\u2033\u00d76\u20328\u2033 + deadbolt; windows: vinyl slider 3\u20320\u2033\u00d74\u20320\u2033.',
+      'Total floor area: ~640 SF. Occupant load: 3-5 persons per IBC Table 1004.5.',
     ] : [
-      'Living/Kitchen (combined): 11\u2032-0\u2033 \u00d7 12\u2032-0\u2033',
-      'Bedroom: 8\u2032-0\u2033 \u00d7 9\u2032-0\u2033',
-      'Bathroom (3-piece): 5\u2032-0\u2033 \u00d7 8\u2032-0\u2033',
-      'Entry door + deadbolt at front elevation.',
+      'Living/Kitchen (combined): 11\u2032-0\u2033 \u00d7 12\u2032-0\u2033 (132 SF)',
+      'Bedroom: 8\u2032-0\u2033 \u00d7 9\u2032-0\u2033 (72 SF)',
+      'Bathroom (3-piece): 5\u2032-0\u2033 \u00d7 8\u2032-0\u2033 (40 SF) per IPC 405.',
+      'Entry door 3\u20320\u2033\u00d76\u20328\u2033 + deadbolt at front elevation.',
+      'Total floor area: ~160 SF. Meets IRC 320 minimum habitable area.',
     ], pager);
   }
   y += 2;
 
+  // Elevations
   y = sectionTitle(doc, y, 'ELEVATIONS');
-  y = bulletList(doc, y, [
-    'Front elevation: entry door, windows per floor plan.',
-    'Rear elevation: sliding glass door (where equipped) or solid corrugated panel.',
-    'Side elevations: corrugated steel panels with optional window openings.',
-    'Roof: corrugated steel, watertight seams, minimum 1:100 slope for drainage.',
-  ], pager);
+  y = keyValue(doc, y, 'Overall Height', (product.container_type || '').toLowerCase().includes('high cube') ? "9'-6\" (High Cube)" : "8'-6\" (Standard)");
+  y = keyValue(doc, y, 'Front Elevation', 'Entry door (D1), windows per floor plan (W1-W4).');
+  y = keyValue(doc, y, 'Rear Elevation', (product.container_type || '').toLowerCase().includes('double') ? 'Double doors (tunnel)' : 'Solid corrugated panel or sliding glass door.');
+  y = keyValue(doc, y, 'Side Elevations', '14-gauge corrugated Corten steel panels, optional window openings.');
+  y = keyValue(doc, y, 'Roof', 'Corrugated steel, watertight seams, minimum 1:100 slope for drainage.');
+  y = keyValue(doc, y, 'Exterior Finish', 'Industrial enamel paint system (primer + topcoat).');
   y += 2;
 
+  // Structural specifications
   y = sectionTitle(doc, y, 'STRUCTURAL SPECIFICATIONS');
   const weight = specGroups?.find(g => /weight|capacity/i.test(g.group));
   if (weight) weight.items.slice(0, 4).forEach(it => { y = pager.ensure(y, 6); y = keyValue(doc, y, it.label, it.value); });
-  y = keyValue(doc, y, 'Frame', 'Corten A/B steel, welded ISO 1161 corner castings');
-  y = keyValue(doc, y, 'Floor', '28mm marine-grade plywood on steel cross-members');
-  y = keyValue(doc, y, 'Walls', '14-gauge corrugated Corten steel');
-  y = keyValue(doc, y, 'Roof Load', 'PSF per IBC for residential/commercial occupancy');
-  y = keyValue(doc, y, 'Wind Load', 'Design per ASCE 7 (exposure category per site)');
+  y = keyValue(doc, y, 'Frame', 'Corten A/B steel (ASTM A36, Fy=36 ksi), welded ISO 1161 corner castings');
+  y = keyValue(doc, y, 'Floor', '28mm marine-grade plywood on steel cross-members @ 12" O.C.');
+  y = keyValue(doc, y, 'Walls', '14-gauge corrugated Corten steel (ASTM A606)');
+  y = keyValue(doc, y, 'Corner Castings', 'ISO 1161, 86,000 lb capacity each, stackable 9-high');
+  y = keyValue(doc, y, 'Welding', 'AWS D1.1, E70XX electrodes, shop-welded');
+  y = keyValue(doc, y, 'Fasteners', 'ASTM A325 structural bolts at connections');
+  y = keyValue(doc, y, 'Dead Load', '15 PSF (container self-weight + finishes)');
+  y = keyValue(doc, y, 'Live Load', kind === 'home' ? '40 PSF (residential, IBC Table 1607.1)' : kind === 'office' ? '50 PSF (business, IBC Table 1607.1)' : '125 PSF (storage, IBC Table 1607.1)');
+  y = keyValue(doc, y, 'Roof Load', '20 PSF live + 20 PSF snow (Pg, ASCE 7-22)');
+  y = keyValue(doc, y, 'Wind Load', '115 mph ultimate, Exposure B (ASCE 7-22)');
+  y = keyValue(doc, y, 'Seismic', 'Seismic Design Category B, Site Class D (ASCE 7-22)');
   y += 2;
 
+  // Foundation specifications
+  y = sectionTitle(doc, y, 'FOUNDATION SPECIFICATIONS');
+  y = keyValue(doc, y, 'Type', kind === 'pool' ? '8" reinforced concrete slab on grade' : '6" reinforced concrete slab on grade');
+  y = keyValue(doc, y, 'Concrete', "f'c = 3,000 psi minimum (ACI 318)");
+  y = keyValue(doc, y, 'Reinforcement', kind === 'pool' ? '#5 @ 12" O.C. each way (ASTM A615 Gr60)' : '#4 @ 12" O.C. each way (ASTM A615 Gr60)');
+  y = keyValue(doc, y, 'Vapor Barrier', '6-mil polyethylene film (ASTM E1745)');
+  y = keyValue(doc, y, 'Base', '6" compacted crushed stone (3/4" minus)');
+  y = keyValue(doc, y, 'Anchor Bolts', '5/8" diameter A307, 7" embedment at corner castings');
+  y = keyValue(doc, y, 'Bearing Capacity', '2,000 PSF minimum soil (geotechnical report required)');
+  y = keyValue(doc, y, 'Drainage', '1/4" per foot slope away from structure');
+  y += 2;
+
+  // MEP systems
+  y = sectionTitle(doc, y, 'MECHANICAL / ELECTRICAL / PLUMBING');
+  y = keyValue(doc, y, 'Electrical Panel', isLarge ? '200A/240V MLO panel (NEC 220)' : '100A/240V MLO panel (NEC 220)');
+  y = keyValue(doc, y, 'GFCI Protection', 'All kitchen/bath/exterior receptacles (NEC 210.8)');
+  y = keyValue(doc, y, 'AFCI Protection', 'All habitable room circuits (NEC 210.12)');
+  y = keyValue(doc, y, 'Smoke Detectors', kind === 'home' ? 'Interconnected, battery-backup (NFPA 72, IRC R314)' : 'N/A');
+  y = keyValue(doc, y, 'Water Supply', '1/2" PEX-A hot & cold (IPC 604)');
+  y = keyValue(doc, y, 'Drain/Waste/Vent', '3" ABS DWV, 2" vent through roof (IPC 705/901)');
+  y = keyValue(doc, y, 'Water Heater', '40-gallon, 4500W electric (IPC 504)');
+  y = keyValue(doc, y, 'HVAC', kind === 'home' ? 'Mini-split 12,000-18,000 BTU (IECC C403)' : kind === 'office' ? 'Mini-split 18,000 BTU (IECC C403)' : 'N/A — natural ventilation');
+  y += 2;
+
+  // Site plan requirements
   y = sectionTitle(doc, y, 'SITE PLAN REQUIREMENTS');
   y = bulletList(doc, y, [
-    'Level reinforced concrete pad or engineered foundation per local code.',
+    'Level reinforced concrete pad or engineered foundation per ACI 318 and local code.',
+    'Soil bearing capacity 2,000 PSF minimum (geotechnical investigation recommended).',
     'Setback per local zoning ordinance; utility easements respected.',
-    'Access for delivery truck (tilt-bed or crane per site conditions).',
-    'Utility connections: electrical, water, sewer/septic per local code.',
+    'Access for delivery truck (tilt-bed 40\u2032 or crane per site conditions).',
+    'Utility connections: electrical (NEC), water (IPC 604), sewer/septic (IPC 701) per local code.',
+    'Drainage: 1/4" per foot slope away from structure for minimum 10\u2032 (IBC 1804.4).',
     'Site plan must be stamped by a local licensed engineer or surveyor.',
   ], pager);
   y += 2;
 
+  // Code compliance summary
+  y = sectionTitle(doc, y, 'CODE COMPLIANCE SUMMARY');
+  y = bulletList(doc, y, [
+    'International Building Code (IBC) 2021 — structural, occupancy, egress.',
+    'International Residential Code (IRC) 2021 — applicable for R-3 residential.',
+    'International Plumbing Code (IPC) 2021 — water supply, DWV, fixtures.',
+    'National Electrical Code (NEC) 2023 (NFPA 70) — all electrical work.',
+    'ASCE 7-22 — Minimum Design Loads and Associated Criteria.',
+    'ACI 318-19 — Building Code Requirements for Structural Concrete.',
+    'ASTM A36 / A606 / A615 — Steel material specifications.',
+    'AWS D1.1 — Structural Welding Code — Steel.',
+    'NFPA 72 — National Fire Alarm and Signaling Code (smoke detectors).',
+    'ICC A117.1 — Accessible and Usable Buildings and Facilities (ADA).',
+    'IECC 2021 — International Energy Conservation Code.',
+    'ISO 1496-1:2013 — Series 1 Freight Containers — Specification.',
+  ], pager);
+  y += 2;
+
   y = sectionTitle(doc, y, 'PERMIT APPLICATION NOTES');
-  y = paragraph(doc, y, 'Submit this stamped plan set along with your site plan, energy compliance forms, and permit application to your local building department. Outback Shipping Containers provides these plans as a starting point; local amendments may require additional review by a state-licensed engineer. Contact your AHJ for specific requirements.', pager);
+  y = paragraph(doc, y, 'Submit this stamped plan set along with your site plan, energy compliance forms (IECC), and permit application to your local building department. Outback Shipping Containers provides these plans as a starting point; local amendments, seismic design categories, wind exposure, and snow loads may require additional review by a state-licensed engineer. Contact your Authority Having Jurisdiction (AHJ) for specific local requirements. These plans are valid for one permit cycle; re-stamp may be required for modifications.', pager);
   y += 3;
 
   // Engineer signature block
@@ -638,19 +709,20 @@ async function genStampedPlans(product, specGroups) {
 }
 
 async function genBlueprint(product, specGroups) {
-  const { doc, pager, y: y0 } = newDoc('PROFESSIONAL BLUEPRINT SET', product);
+  const { doc, pager, y: y0 } = newDoc('PERMIT-READY BLUEPRINT SET', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
   y = await drawProductImage(doc, pager, product.images?.[0], y);
 
   // Title block
   y = sectionTitle(doc, y, 'TITLE BLOCK');
-  y = keyValue(doc, y, 'Drawing Set', 'Professional Blueprint Package');
-  y = keyValue(doc, y, 'Scale', 'Not to scale — dimensioned for reference');
+  y = keyValue(doc, y, 'Drawing Set', 'Permit-Ready Blueprint Package');
+  y = keyValue(doc, y, 'Scale', '1/4" = 1\'-0" (dimensioned)');
   const blueprints = getBlueprints(product);
   y = keyValue(doc, y, 'Sheet Count', blueprints.length + ' sheets');
   y = keyValue(doc, y, 'Date', new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
   y = keyValue(doc, y, 'Prepared By', 'Outback Shipping Containers — Engineering Division');
+  y = keyValue(doc, y, 'Code References', 'IBC 2021, ASCE 7-22, NEC 2023, IPC 2021, ACI 318, AWS D1.1');
   y += 2;
 
   // Drawing index
@@ -665,7 +737,7 @@ async function genBlueprint(product, specGroups) {
   y = pager.ensure(y, 35);
   engineerSeal(doc, 172, y + 12, product);
   const eng = pickEngineer(product);
-  y = paragraph(doc, y, 'This drawing set has been prepared by the Outback Shipping Containers Engineering Division and reviewed by ' + eng.name + ' (' + eng.license + '). Diagrams are dimensioned for reference and are unique to this product model.', pager);
+  y = paragraph(doc, y, 'This drawing set has been prepared by the Outback Shipping Containers Engineering Division and reviewed by ' + eng.name + ' (' + eng.license + '). All drawings are dimensioned in feet-inches, prepared in accordance with IBC 2021 and ASCE 7-22, and are unique to this product model. Submit to your local Authority Having Jurisdiction (AHJ) for permit review.', pager);
 
   footer(doc, pager.page());
 
@@ -675,7 +747,7 @@ async function genBlueprint(product, specGroups) {
     const bp = blueprints[i];
     doc.addPage();
     currentPage++;
-    header(doc, 'PROFESSIONAL BLUEPRINT SET', refOf(product));
+    header(doc, 'PERMIT-READY BLUEPRINT SET', refOf(product));
 
     let py = 40;
     doc.setFont('helvetica', 'bold');

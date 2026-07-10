@@ -9,6 +9,9 @@ const LABELS = {
   'bp-electrical': 'Electrical',
   'bp-plumbing': 'Plumbing',
   'bp-structural': 'Structural',
+  'bp-foundation': 'Foundation',
+  'bp-elevations': 'Elevations',
+  'bp-section': 'CrossSection',
 };
 
 export default function BlueprintDiagram({ diagram, product }) {

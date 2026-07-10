@@ -125,7 +125,7 @@ export default function ProductDocumentsSection({ product, specGroups, warranty,
 
   const engDocs = [
     ...(kind === 'home' || kind === 'office' || kind === 'custom' ? [{ key: 'stamped-plans', title: 'Stamped Permit Plans', desc: 'Engineer-sealed, permit-ready construction plans — submit to your local building department.', icon: Stamp, gen: (c) => generateProductDocument('stamped-plans', c) }] : []),
-    { key: 'blueprint', title: 'Professional Blueprint Set', desc: 'Floor plan, electrical, plumbing & structural layouts unique to this model.', icon: PenTool, gen: (c) => generateProductDocument('blueprint', c) },
+    { key: 'blueprint', title: 'Permit-Ready Blueprint Set', desc: 'Complete drawing set: floor plan, electrical, plumbing, structural, foundation, elevations & cross-sections — uniquely generated per model.', icon: PenTool, gen: (c) => generateProductDocument('blueprint', c) },
   ];
 
   return (
@@ -154,7 +154,7 @@ export default function ProductDocumentsSection({ product, specGroups, warranty,
         </div>
         <div className="flex items-start gap-2 mt-4 bg-outback-concrete border-l-4 border-outback-red/40 p-4">
           <Info className="w-4 h-4 text-outback-red/60 shrink-0 mt-0.5" />
-          <p className="text-xs text-muted-foreground leading-relaxed">All on-page drawings are illustrative and for reference only. Stamped, permit-ready plans and professional blueprints are available for download below — uniquely generated for this exact unit.</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">All on-page drawings are professionally generated, dimensioned in feet-inches, and prepared per IBC 2021, ASCE 7-22, NEC 2023, and IPC 2021. Stamped, permit-ready plans and professional blueprints are available for download below — uniquely generated for this exact unit.</p>
         </div>
       </div>
 

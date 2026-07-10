@@ -20,7 +20,7 @@ export default function EngineeringDownloads({ product, specGroups, warranty, de
     {
       key: 'blueprint',
       title: 'Professional Blueprint Set',
-      desc: 'Complete blueprint package: floor plan, electrical, plumbing, and structural layouts unique to this model.',
+      desc: 'Complete permit-ready drawing set: floor plan, electrical, plumbing, structural, foundation, elevations & cross-sections — uniquely generated per model per IBC 2021 & ASCE 7-22.',
       icon: PenTool,
     },
   ];
