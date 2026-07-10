@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Info, PenTool, Download, Loader2, FileText, ShieldCheck } from 'lucide-react';
 import { getBlueprints } from '@/utils/blueprintGenerator';
-import { applyBlueprintTheme, downloadBlueprintPdf } from '@/utils/blueprint/blueprintTheme';
+import { applyBlueprintTheme } from '@/utils/blueprint/blueprintTheme';
+import { downloadFullBlueprintSetPdf } from '@/utils/blueprint/fullSetPdf';
 import { getContainerId } from '@/utils/productIdentity';
 import BlueprintCard from '@/components/products/tabs/BlueprintCard';
 
@@ -34,13 +35,7 @@ export default function BlueprintsTab({ product }) {
     if (downloadingAll) return;
     setDownloadingAll(true);
     try {
-      // Download each blueprint sequentially (browser limitation on concurrent downloads)
-      for (const bp of blueprints) {
-        const label = bp.title.replace(/[^a-zA-Z0-9]/g, '');
-        await downloadBlueprintPdf(bp.svg, `OSC-Blueprint-${label}-${containerId}.pdf`);
-        // small delay between downloads
-        await new Promise(r => setTimeout(r, 600));
-      }
+      await downloadFullBlueprintSetPdf(blueprints, product, containerId);
     } catch (e) {
       // silent fallback
     } finally {
