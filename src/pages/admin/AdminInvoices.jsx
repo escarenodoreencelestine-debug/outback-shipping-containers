@@ -20,13 +20,61 @@ export default function AdminInvoices() {
   const [clientEmail, setClientEmail] = useState('');
   const [emailing, setEmailing] = useState(false);
   const [search, setSearch] = useState('');
+  const [paySettings, setPaySettings] = useState(null);
+  const [paySaving, setPaySaving] = useState(false);
 
   useEffect(() => {
     base44.entities.Order.filter({}, '-created_date', 100)
       .then(setOrders)
       .catch(() => {})
       .finally(() => setLoading(false));
+    base44.entities.PaymentSetting.list()
+      .then(list => { if (list[0]) setPaySettings(list[0]); })
+      .catch(() => {});
   }, []);
+
+  const savePaySettings = async () => {
+    if (!paySettings) return;
+    setPaySaving(true);
+    try {
+      if (paySettings.id) {
+        await base44.entities.PaymentSetting.update(paySettings.id, {
+          bank_name: paySettings.bank_name,
+          account_name: paySettings.account_name,
+          account_number: paySettings.account_number,
+          routing_number: paySettings.routing_number,
+          payment_window_hours: Number(paySettings.payment_window_hours) || 72,
+          notification_email: paySettings.notification_email,
+        });
+      } else {
+        const created = await base44.entities.PaymentSetting.create({
+          bank_name: paySettings.bank_name,
+          account_name: paySettings.account_name,
+          account_number: paySettings.account_number,
+          routing_number: paySettings.routing_number,
+          payment_window_hours: Number(paySettings.payment_window_hours) || 72,
+          notification_email: paySettings.notification_email,
+        });
+        setPaySettings(created);
+      }
+      toast({ title: 'Payment details saved' });
+    } catch (e) {
+      toast({ title: 'Error', description: e.message, variant: 'destructive' });
+    }
+    setPaySaving(false);
+  };
+
+  const payField = (key, label, type = 'text') => (
+    <div>
+      <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">{label}</label>
+      <input
+        type={type}
+        value={paySettings?.[key] ?? ''}
+        onChange={e => setPaySettings(prev => ({ ...prev, [key]: e.target.value }))}
+        className="w-full h-10 px-3 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none"
+      />
+    </div>
+  );
 
   const filtered = orders.filter(o => {
     if (!search) return true;
@@ -92,6 +140,37 @@ export default function AdminInvoices() {
             );
           })}
         </div>
+      </div>
+
+      {/* Payment details editor */}
+      <div className="bg-white border-2 border-outback-charcoal/10 p-5">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-heading font-black text-base uppercase text-outback-charcoal">Payment Details</h3>
+          <button onClick={savePaySettings} disabled={!paySettings || paySaving} className="h-9 px-5 bg-outback-charcoal hover:bg-outback-red disabled:opacity-40 text-white font-heading font-bold uppercase text-[10px] tracking-wider flex items-center gap-2 transition-colors">
+            {paySaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null} Save
+          </button>
+        </div>
+        <p className="text-xs text-muted-foreground mb-4">These details appear on every generated invoice. Edit anytime — changes apply to future invoices.</p>
+        {!paySettings ? (
+          <div className="flex items-center justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-outback-red" /></div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {payField('bank_name', 'Bank Name')}
+            {payField('account_name', 'Account Name')}
+            {payField('account_number', 'Account Number')}
+            {payField('routing_number', 'Routing Number (Wire)')}
+            <div>
+              <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">Payment Window (Hours)</label>
+              <input
+                type="number"
+                value={paySettings.payment_window_hours ?? 72}
+                onChange={e => setPaySettings(prev => ({ ...prev, payment_window_hours: e.target.value }))}
+                className="w-full h-10 px-3 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none"
+              />
+            </div>
+            {payField('notification_email', 'Notification Email', 'email')}
+          </div>
+        )}
       </div>
 
       {/* Order selection */}

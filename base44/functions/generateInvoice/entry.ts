@@ -236,7 +236,6 @@ function buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNum
     y = keyValue(doc, y, 'Account Name', paymentSettings.account_name, pager);
     y = keyValue(doc, y, 'Account Number', paymentSettings.account_number, pager);
     if (paymentSettings.routing_number) y = keyValue(doc, y, 'Routing Number', paymentSettings.routing_number, pager);
-    if (paymentSettings.ach_routing_number) y = keyValue(doc, y, 'ACH Routing', paymentSettings.ach_routing_number, pager);
     y = paragraph(doc, y, 'Please include the invoice number (' + invoiceNumber + ') as a payment reference. Once payment is confirmed, a receipt and Bill of Sale will be issued.', pager);
   } else {
     y = paragraph(doc, y, 'Payment can be made via wire transfer or credit card. Please contact us for payment details. Once payment is confirmed, a receipt and Bill of Sale will be issued.', pager);
