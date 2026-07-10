@@ -4,6 +4,7 @@ import { Star, Camera, X, Check, Loader2, MessageSquare } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
 import ReviewPhotos from '@/components/products/ReviewPhotos';
+import StarDisplay from '@/components/products/StarDisplay';
 
 function StarRating({ rating, setRating, readOnly = false, size = 'w-5 h-5' }) {
   const [hover, setHover] = useState(0);
@@ -104,7 +105,7 @@ export default function ProductReviews({ productId, productName }) {
         {reviews.length > 0 ? (
           <div>
             <div className="flex items-center gap-2">
-              <StarRating rating={Math.round(avgRating)} readOnly size="w-6 h-6" />
+              <StarDisplay rating={avgRating} size="w-6 h-6" />
               <span className="font-heading font-black text-2xl text-outback-charcoal">{avgRating.toFixed(1)}</span>
             </div>
             <p className="text-xs text-muted-foreground mt-1">Based on {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</p>

@@ -1,9 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, GitCompare, ShoppingCart, Star } from 'lucide-react';
+import { Heart, GitCompare, ShoppingCart } from 'lucide-react';
 import { useCart, useWishlist, useCompare } from '@/lib/cartStore';
 import { getCardBadges, BADGE_STYLES } from '@/utils/productBadges';
 import { motion } from 'framer-motion';
+import StarDisplay from '@/components/products/StarDisplay';
 
 export default function ProductCard({ product, index = 0 }) {
   const { addItem } = useCart();
@@ -73,16 +74,19 @@ export default function ProductCard({ product, index = 0 }) {
             {product.name}
           </h3>
         </Link>
-        {/* Rating */}
-        <div className="flex items-center gap-1.5 mb-3">
-          <div className="flex">
-            {[...Array(5)].map((_, i) => (
-              <Star key={i} className={`w-3.5 h-3.5 ${i < Math.round(product.rating || 0) ? 'text-[#FFD500] fill-[#FFD500]' : 'text-gray-200 fill-gray-200'}`} />
-            ))}
+        {/* Rating — only shown when there are actual reviews */}
+        {(product.review_count || 0) > 0 ? (
+          <div className="flex items-center gap-1.5 mb-3">
+            <StarDisplay rating={product.rating || 0} size="w-3.5 h-3.5" />
+            <span className="text-xs font-semibold text-outback-charcoal">{(product.rating || 0).toFixed(1)}</span>
+            <span className="text-xs text-muted-foreground">({product.review_count || 0})</span>
           </div>
-          <span className="text-xs font-semibold text-outback-charcoal">{(product.rating || 0).toFixed(1)}</span>
-          <span className="text-xs text-muted-foreground">({product.review_count || 0})</span>
-        </div>
+        ) : (
+          <div className="flex items-center gap-1.5 mb-3">
+            <StarDisplay rating={0} size="w-3.5 h-3.5" />
+            <span className="text-xs text-muted-foreground">No reviews</span>
+          </div>
+        )}
         {/* Price */}
         <div className="flex items-baseline gap-2 mb-3">
           <span className="font-heading font-bold text-xl text-outback-charcoal">${(product.sale_price || product.price)?.toLocaleString()}</span>

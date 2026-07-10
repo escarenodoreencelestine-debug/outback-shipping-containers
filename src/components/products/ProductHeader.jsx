@@ -1,6 +1,7 @@
 import React from 'react';
-import { Star, Box, Barcode, CheckCircle2 } from 'lucide-react';
+import { Box, Barcode, CheckCircle2 } from 'lucide-react';
 import { BADGE_STYLES } from '@/utils/productBadges';
+import StarDisplay from '@/components/products/StarDisplay';
 
 export default function ProductHeader({ product, badges }) {
   const inStock = product.stock_quantity > 0;
@@ -35,12 +36,10 @@ export default function ProductHeader({ product, badges }) {
       )}
 
       <div className="flex items-center gap-3 mt-3 flex-wrap">
-        {product.rating > 0 ? (
+        {(product.review_count || 0) > 0 && product.rating > 0 ? (
           <div className="flex items-center gap-2">
-            <div className="flex">{[...Array(5)].map((_, i) => (
-              <Star key={i} className={`w-4 h-4 ${i < Math.round(product.rating) ? 'text-[#FFD500] fill-[#FFD500]' : 'text-gray-200 fill-gray-200'}`} />
-            ))}</div>
-            <span className="text-sm text-muted-foreground">{product.rating.toFixed(1)} ({product.review_count || 0} reviews)</span>
+            <StarDisplay rating={product.rating} size="w-4 h-4" />
+            <span className="text-sm text-muted-foreground">{product.rating.toFixed(1)} ({product.review_count} reviews)</span>
           </div>
         ) : (
           <span className="text-sm text-muted-foreground">No Reviews Yet</span>

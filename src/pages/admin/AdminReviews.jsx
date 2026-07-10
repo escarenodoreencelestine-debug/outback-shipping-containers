@@ -20,8 +20,20 @@ export default function AdminReviews() {
   useEffect(() => { load(); }, []);
 
   const updateStatus = async (id, status) => {
-    try { await base44.entities.Review.update(id, { status }); toast({ title: `Review ${status}` }); load(); }
-    catch { toast({ title: 'Error', variant: 'destructive' }); }
+    try {
+      await base44.entities.Review.update(id, { status });
+      // Recalculate the product's aggregate rating from approved reviews
+      const review = reviews.find(r => r.id === id);
+      if (review?.product_id) {
+        const approved = await base44.entities.Review.filter({ product_id: review.product_id, status: 'approved' }, '-created_date', 200);
+        const avg = approved.length > 0 ? approved.reduce((s, r) => s + (r.rating || 0), 0) / approved.length : 0;
+        await base44.entities.Product.update(review.product_id, { rating: Math.round(avg * 10) / 10, review_count: approved.length });
+      }
+      toast({ title: `Review ${status}` });
+      load();
+    } catch {
+      toast({ title: 'Error', variant: 'destructive' });
+    }
   };
 
   const filtered = filter === 'all' ? reviews : reviews.filter(r => r.status === filter);
