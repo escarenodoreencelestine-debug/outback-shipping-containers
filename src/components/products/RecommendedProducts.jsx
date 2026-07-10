@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Package } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
 import ProductCard from '@/components/products/ProductCard';
 import { useRecentlyViewed } from '@/lib/cartStore';
 
@@ -9,7 +10,17 @@ export default function RecommendedProducts({ product, related, similar, frequen
   const { items: viewed } = useRecentlyViewed();
 
   useEffect(() => {
-    setRecentlyViewed(viewed.filter(p => p.id !== product.id).slice(0, 4));
+    // Re-fetch fresh product data by ID so stale localStorage snapshots
+    // (e.g. old fake ratings) don't show up in the Recently Viewed section.
+    const ids = viewed.filter(p => p.id && p.id !== product.id).map(p => p.id).slice(0, 4);
+    if (ids.length === 0) { setRecentlyViewed([]); return; }
+    base44.entities.Product.filter({ id: { $in: ids } }, '-created_date', 4)
+      .then(fresh => {
+        // Preserve the user's browsing order from localStorage
+        const ordered = ids.map(id => fresh.find(p => p.id === id)).filter(Boolean);
+        setRecentlyViewed(ordered);
+      })
+      .catch(() => setRecentlyViewed(viewed.filter(p => p.id !== product.id).slice(0, 4)));
   }, [viewed, product.id]);
 
   const sections = [
