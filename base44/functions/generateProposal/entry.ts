@@ -546,17 +546,13 @@ Deno.serve(async (req) => {
     // Fetch company profile
     const profiles = await base44.asServiceRole.entities.CompanyProfile.filter({ brand_key: brandKey });
     const company = profiles[0] || { company_name: brandKey === 'leaselane' ? 'Lease Lane Containers LLC' : 'Outback Shipping Containers LLC' };
-    if (brandKey === 'leaselane') { company._logoData = await loadImageData(LEASE_LANE_LOGO_URL); }
 
     // Generate proposal number
     const prefix = brandKey === 'leaselane' ? 'LL-PROP-' : 'OSC-PROP-';
     const proposalNumber = prefix + Date.now().toString().slice(-6);
 
-    // Generate AI-powered document content
-    let aiContent = null;
-    try {
-      const aiRes = await base44.asServiceRole.integrations.Core.InvokeLLM({
-        prompt: `You are the AI intelligence behind a premium container company's proposal generation system. Write intelligent, persuasive, professional content for a construction/architectural proposal. This is NOT a template — write specific, personalized content.
+    // Build AI prompt
+    const aiPrompt = `You are the AI intelligence behind a premium container company's proposal generation system. Write intelligent, persuasive, professional content for a construction/architectural proposal. This is NOT a template — write specific, personalized content.
 
 CLIENT: ${data.client_name}
 CLIENT COMPANY: ${data.client_company || 'N/A'}
@@ -578,23 +574,30 @@ Generate the following content for a premium construction proposal. Be persuasiv
 5. permit_and_engineering: A 3-4 sentence description of the engineering documents and permit documentation included. Mention blueprints, floor plans, structural drawings, and permit-ready packages.
 6. utility_planning: A 3-4 sentence description of utility planning considerations. Mention electrical, plumbing, and HVAC connections.
 7. warranty_support: A 3-4 sentence description of the warranty and post-delivery support. Mention the manufacturer warranty and ongoing customer support.
-8. persuasive_closing: A 3-4 sentence persuasive closing that encourages the client to proceed. Be warm, confident, and professional.`,
-        response_json_schema: {
-          type: 'object',
-          properties: {
-            executive_summary: { type: 'string' },
-            model_suitability: { type: 'string' },
-            installation_process: { type: 'string' },
-            manufacturing_timeline: { type: 'string' },
-            permit_and_engineering: { type: 'string' },
-            utility_planning: { type: 'string' },
-            warranty_support: { type: 'string' },
-            persuasive_closing: { type: 'string' }
-          }
-        }
-      });
-      aiContent = aiRes;
-    } catch (e) {}
+8. persuasive_closing: A 3-4 sentence persuasive closing that encourages the client to proceed. Be warm, confident, and professional.`;
+    const aiSchema = {
+      type: 'object',
+      properties: {
+        executive_summary: { type: 'string' },
+        model_suitability: { type: 'string' },
+        installation_process: { type: 'string' },
+        manufacturing_timeline: { type: 'string' },
+        permit_and_engineering: { type: 'string' },
+        utility_planning: { type: 'string' },
+        warranty_support: { type: 'string' },
+        persuasive_closing: { type: 'string' }
+      }
+    };
+
+    // Load logo and generate AI content in parallel for speed
+    const [logoData, aiContent] = await Promise.all([
+      brandKey === 'leaselane' ? loadImageData(LEASE_LANE_LOGO_URL) : Promise.resolve(null),
+      base44.asServiceRole.integrations.Core.InvokeLLM({
+        prompt: aiPrompt,
+        response_json_schema: aiSchema,
+      }).catch(() => null),
+    ]);
+    if (logoData) company._logoData = logoData;
 
     const doc = buildProposalPDF({ data, company, brandKey, proposalNumber, aiContent });
     const pdfBytes = doc.output('arraybuffer');

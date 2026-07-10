@@ -15,33 +15,34 @@ export default function ConversationUpload({ files, onFilesChange }) {
     if (!newFiles.length) return;
     setUploading(true);
     try {
-      const uploaded = [];
-      for (const file of newFiles) {
-        if (file.size > MAX_SIZE) { alert(`${file.name} exceeds 25MB limit`); continue; }
-        let fileUri = null;
-        let fileUrl = null;
-        // Try private upload first; fall back to public upload on network error
-        try {
-          const privRes = await base44.integrations.Core.UploadPrivateFile({ file });
-          fileUri = privRes.file_uri;
-        } catch (privErr) {
+      // Upload all files in parallel for speed
+      const uploaded = await Promise.all(
+        newFiles.map(async (file) => {
+          if (file.size > MAX_SIZE) { alert(`${file.name} exceeds 25MB limit`); return null; }
+          let fileUri = null;
+          let fileUrl = null;
           try {
-            const pubRes = await base44.integrations.Core.UploadFile({ file });
-            fileUrl = pubRes.file_url;
-          } catch (pubErr) {
-            throw new Error(`Could not upload ${file.name}: ${pubErr.message || privErr.message || 'Network error'}`);
+            const privRes = await base44.integrations.Core.UploadPrivateFile({ file });
+            fileUri = privRes.file_uri;
+          } catch (privErr) {
+            try {
+              const pubRes = await base44.integrations.Core.UploadFile({ file });
+              fileUrl = pubRes.file_url;
+            } catch (pubErr) {
+              throw new Error(`Could not upload ${file.name}: ${pubErr.message || privErr.message || 'Network error'}`);
+            }
           }
-        }
-        uploaded.push({
-          name: file.name,
-          uri: fileUri,
-          url: fileUrl,
-          type: file.type || (file.name.endsWith('.pdf') ? 'application/pdf' : 'image'),
-          size: file.size,
-          previewUrl: (file.type || '').startsWith('image/') ? URL.createObjectURL(file) : null,
-        });
-      }
-      onFilesChange([...files, ...uploaded]);
+          return {
+            name: file.name,
+            uri: fileUri,
+            url: fileUrl,
+            type: file.type || (file.name.endsWith('.pdf') ? 'application/pdf' : 'image'),
+            size: file.size,
+            previewUrl: (file.type || '').startsWith('image/') ? URL.createObjectURL(file) : null,
+          };
+        })
+      );
+      onFilesChange([...files, ...uploaded.filter(Boolean)]);
     } catch (e) {
       alert('Upload failed: ' + (e.message || 'Unknown error'));
     }

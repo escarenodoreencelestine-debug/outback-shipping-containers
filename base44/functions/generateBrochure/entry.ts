@@ -74,12 +74,11 @@ async function buildBrochurePDF({ product, company, brandKey }) {
   const companyAddress = company.address || '';
   const companyWebsite = company.website || '';
 
-  // Pre-load images
+  // Pre-load all images in parallel for speed
   const images = product.images || [];
-  const loadedImages = [];
-  for (let i = 0; i < Math.min(images.length, 6); i++) {
-    loadedImages.push(await loadImageData(images[i]));
-  }
+  const loadedImages = await Promise.all(
+    images.slice(0, 6).map(url => loadImageData(url))
+  );
   const coverImage = loadedImages[0];
   if (brandKey === 'leaselane') { company._logoData = await loadImageData(LEASE_LANE_LOGO_URL); }
 

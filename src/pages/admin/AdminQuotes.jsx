@@ -102,14 +102,11 @@ export default function AdminQuotes() {
     try {
       let result = null;
       if (!skipUpload) {
-        const signedUrls = [];
-        for (const file of conversationFiles) {
-          if (file.url) { signedUrls.push(file.url); }
-          else {
-            const res = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: file.uri });
-            signedUrls.push(res.signed_url);
-          }
-        }
+        const signedUrls = await Promise.all(
+          conversationFiles.map(file =>
+            file.url ? file.url : base44.integrations.Core.CreateFileSignedUrl({ file_uri: file.uri }).then(r => r.signed_url)
+          )
+        );
         const profile = profiles[brandKey] || {};
         const llmRes = await base44.integrations.Core.InvokeLLM({
           prompt: buildAnalysisPrompt(product, profile),

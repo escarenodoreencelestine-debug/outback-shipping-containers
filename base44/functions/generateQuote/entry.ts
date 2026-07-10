@@ -506,17 +506,10 @@ Deno.serve(async (req) => {
     const subtotal = data.items.reduce((s, i) => s + (Number(i.unit_price) || 0) * (Number(i.qty) || 1), 0);
     const total = Number(data.total) || (subtotal + (Number(data.shipping_cost) || 0) - (Number(data.discount) || 0) + (Number(data.tax) || 0));
 
-    for (const item of (data.items || [])) {
-      if (item.image) { item._imageData = await loadImageData(item.image); }
-    }
-
-    // Generate AI-powered document content
-    let aiContent = null;
-    try {
-      const productCtx = (data.items || []).map(i => i.name + ' ($' + (((i.unit_price || 0) * (i.qty || 1))).toLocaleString() + ')').join(', ');
-      const deliveryInfo = data.delivery || {};
-      const aiRes = await base44.asServiceRole.integrations.Core.InvokeLLM({
-        prompt: `You are the AI intelligence behind a premium container company's document generation system. Write intelligent, professional, personalized content for a customer quotation. This is NOT a template — write specific, natural content that feels personally crafted.
+    // Load item images and generate AI content in parallel for speed
+    const productCtx = (data.items || []).map(i => i.name + ' ($' + (((i.unit_price || 0) * (i.qty || 1))).toLocaleString() + ')').join(', ');
+    const deliveryInfo = data.delivery || {};
+    const aiPrompt = `You are the AI intelligence behind a premium container company's document generation system. Write intelligent, professional, personalized content for a customer quotation. This is NOT a template — write specific, natural content that feels personally crafted.
 
 CLIENT NAME: ${client.name}
 DELIVERY LOCATION: ${client.address || 'Not specified'}
@@ -531,20 +524,27 @@ Generate the following content. Be persuasive, professional, and natural — nev
 2. product_narrative: A compelling 4-5 sentence description explaining why these products are perfect for the client. Go beyond specs — sell the lifestyle, durability, and value.
 3. financing_narrative: A natural 3-4 sentence explanation of financing options. Mention flexible plans are available. Be helpful, not salesy.
 4. closing_message: A 2-3 sentence professional closing encouraging next steps without being pushy. Mention that upon acceptance, an invoice will be issued and production scheduled.
-5. custom_notes: 2-3 intelligent project notes about delivery, site preparation, or location-specific considerations.`,
-        response_json_schema: {
-          type: 'object',
-          properties: {
-            cover_message: { type: 'string' },
-            product_narrative: { type: 'string' },
-            financing_narrative: { type: 'string' },
-            closing_message: { type: 'string' },
-            custom_notes: { type: 'string' }
-          }
-        }
-      });
-      aiContent = aiRes;
-    } catch (e) {}
+5. custom_notes: 2-3 intelligent project notes about delivery, site preparation, or location-specific considerations.`;
+    const aiSchema = {
+      type: 'object',
+      properties: {
+        cover_message: { type: 'string' },
+        product_narrative: { type: 'string' },
+        financing_narrative: { type: 'string' },
+        closing_message: { type: 'string' },
+        custom_notes: { type: 'string' }
+      }
+    };
+
+    const [, aiContent] = await Promise.all([
+      Promise.all((data.items || []).filter(i => i.image).map(async (item) => {
+        item._imageData = await loadImageData(item.image);
+      })),
+      base44.asServiceRole.integrations.Core.InvokeLLM({
+        prompt: aiPrompt,
+        response_json_schema: aiSchema,
+      }).catch(() => null),
+    ]);
 
     const doc = await buildQuotePDF({ ...data, quote_number: quoteNum }, aiContent);
     const pdfBytes = doc.output('arraybuffer');
