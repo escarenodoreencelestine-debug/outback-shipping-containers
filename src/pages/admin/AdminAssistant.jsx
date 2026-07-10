@@ -1,11 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, ImagePlus, X, Loader2, Bot, Sparkles, Receipt, FileSignature, BookOpen, Download, FileText, CheckCircle2, Copy, Check } from 'lucide-react';
+import { Send, ImagePlus, X, Loader2, Bot, Sparkles, Receipt, FileSignature, BookOpen, Download, FileText, CheckCircle2, Copy, Check, Paperclip } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
 import ReactMarkdown from 'react-markdown';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import { isDocumentRequest, extractDocumentData, generateQuoteFromExtracted, generateProposalFromExtracted } from '@/utils/assistantDocGen';
+import { validateDocumentFile, uploadDocumentSecurely, analyzeDocument, editDocument, saveToDocuments } from '@/utils/documentEditor';
+import { DocumentAnalysisCard, DocumentEditResultCard, DocumentVersionHistory, DocumentSessionBanner } from '@/components/admin/DocumentEditCard';
 
 const SYSTEM_PROMPT = `You are the built-in AI assistant for Outback Shipping Containers LLC — a premium shipping container e-commerce platform with nationwide sales, delivery, and custom solutions. You are embedded directly in the admin dashboard and serve as the admin's personal AI assistant.
 
@@ -36,12 +38,13 @@ COMMUNICATION STYLE:
 const WELCOME = `Hi! I'm your **AI Assistant**, built right into your admin panel.
 
 Here's what I can do:
-- **Generate PDFs instantly** — upload client chat screenshots and say *"generate a quote"* or *"generate a proposal"* — I'll analyze the images, extract all details, and give you a download link right here in chat. No need to manually fill out forms.
+- **📎 Edit uploaded documents** — click the paperclip button to upload a PDF, DOCX, or image, then type your corrections (e.g. *"change the customer name"*, *"update the delivery policy"*). I'll apply only the requested changes and generate a corrected PDF — all in chat.
+- **Generate PDFs instantly** — upload client chat screenshots and say *"generate a quote"* or *"generate a proposal"* — I'll analyze the images, extract all details, and give you a download link right here in chat.
 - **Analyze client conversations** — upload screenshots of texts/WhatsApp/emails and I'll extract all the details
 - **Product & pricing guidance** — ask me about container types, sizes, conditions, and matching
 - **Draft content** — customer emails, marketing copy, blog posts, and more
 
-Upload an image and try saying **"generate a quote from this"** to see it in action.`;
+Try uploading a document with the **📎 paperclip button** to edit an existing PDF, or upload an image and say **"generate a quote"** to create a new one.`;
 
 const QUICK_ACTIONS = [
   { label: 'Generate Quote', icon: Receipt, prompt: "Please generate a quote from the attached conversation screenshots." },
@@ -65,8 +68,13 @@ export default function AdminAssistant() {
   const [images, setImages] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(null);
+  const [docSession, setDocSession] = useState(null);
+  const [docUploading, setDocUploading] = useState(false);
+  const [docAnalyzing, setDocAnalyzing] = useState(false);
+  const [docBrand, setDocBrand] = useState('outback');
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
+  const docFileInputRef = useRef(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -107,10 +115,176 @@ export default function AdminAssistant() {
     setImages(images.filter((_, i) => i !== idx));
   };
 
+  const handleDocumentUpload = async (fileList) => {
+    const file = fileList?.[0];
+    if (!file) return;
+    const validation = validateDocumentFile(file);
+    if (!validation.valid) {
+      toast({ title: 'File rejected', description: validation.error, variant: 'destructive' });
+      return;
+    }
+    setDocUploading(true);
+    try {
+      const uploaded = await uploadDocumentSecurely(file);
+      setDocSession({
+        file: uploaded,
+        analysis: null,
+        versions: [{ label: 'Original', url: uploaded.url, date: new Date().toISOString(), changes: 'Original uploaded document' }],
+        currentVersionIdx: 0,
+        editedData: null,
+      });
+      setDocUploading(false);
+      setDocAnalyzing(true);
+
+      // Auto-analyze the document
+      try {
+        const analysis = await analyzeDocument({
+          fileUrl: uploaded.url,
+          fileName: uploaded.name,
+          fileType: uploaded.type,
+          brandKey: docBrand,
+        });
+        setDocSession(prev => prev ? { ...prev, analysis } : prev);
+        setMessages(prev => [...prev, {
+          role: 'user',
+          content: `📎 Uploaded document: **${uploaded.name}**`,
+          docFile: { name: uploaded.name, type: uploaded.type, size: uploaded.size },
+        }]);
+        setMessages(prev => [...prev, {
+          role: 'assistant',
+          content: `I've analyzed your document. Here's what I found:`,
+          docAnalysis: {
+            data: analysis,
+            fileName: uploaded.name,
+            fileType: uploaded.type,
+          },
+        }]);
+      } catch (e) {
+        setMessages(prev => [...prev, {
+          role: 'assistant',
+          content: `⚠️ I couldn't fully analyze this document: ${e.message}\n\nYou can still type edit instructions and I'll do my best to apply them.`,
+        }]);
+      }
+    } catch (e) {
+      toast({ title: 'Upload failed', description: e.message, variant: 'destructive' });
+    }
+    setDocAnalyzing(false);
+  };
+
+  const clearDocSession = () => {
+    setDocSession(null);
+  };
+
+  const handleDocEdit = async (instructions) => {
+    if (!docSession) return;
+    setLoading(true);
+
+    // Show user's edit instruction as a message
+    setMessages(prev => [...prev, { role: 'user', content: instructions }]);
+
+    try {
+      const result = await editDocument({
+        fileUrl: docSession.file.url,
+        fileName: docSession.file.name,
+        fileType: docSession.file.type,
+        instructions,
+        brandKey: docBrand,
+        previousAnalysis: docSession.editedData || docSession.analysis?.extracted_data,
+      });
+
+      const versionNum = docSession.versions.filter(v => v.label !== 'Original').length + 1;
+      const newVersion = {
+        label: `Version ${versionNum}`,
+        url: result.pdf_url,
+        date: new Date().toISOString(),
+        changes: result.changes_summary,
+      };
+
+      setDocSession(prev => prev ? {
+        ...prev,
+        versions: [...prev.versions, newVersion],
+        currentVersionIdx: prev.versions.length,
+        editedData: result.edited_data,
+      } : prev);
+
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: `✅ **Corrections applied!** ${result.changes_summary}`,
+        docEdit: {
+          data: result,
+          fileName: docSession.file.name,
+          fileSize: docSession.file.size,
+          versionLabel: newVersion.label,
+        },
+        docVersions: {
+          versions: [...docSession.versions, newVersion],
+          currentIdx: docSession.versions.length,
+        },
+      }]);
+
+      if (result.warnings && result.warnings.length > 0) {
+        setMessages(prev => [...prev, {
+          role: 'assistant',
+          content: `⚠️ **Preservation notices:**\n${result.warnings.map(w => '- ' + w).join('\n')}`,
+        }]);
+      }
+    } catch (e) {
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: `⚠️ I ran into an error applying the edits: ${e.message}. Please try rephrasing your instructions.`,
+      }]);
+    }
+    setLoading(false);
+  };
+
+  const handleSaveToDocs = async (editData) => {
+    try {
+      const res = await saveToDocuments({
+        editedData: editData.edited_data,
+        pdfUrl: editData.pdf_url,
+        fileName: editData.pdf_file_name,
+        brandKey: docBrand,
+        documentType: editData.document_type,
+      });
+      if (res.success) {
+        toast({ title: 'Saved to Documents', description: 'The corrected PDF has been saved to your document history.' });
+      } else {
+        toast({ title: 'Save failed', description: res.error, variant: 'destructive' });
+      }
+    } catch (e) {
+      toast({ title: 'Save failed', description: e.message, variant: 'destructive' });
+    }
+  };
+
+  const handleDeleteDocFile = (editData) => {
+    setMessages(prev => [...prev, {
+      role: 'assistant',
+      content: `The corrected PDF has been removed from this chat session. The original uploaded document remains in secure storage. You can continue editing or upload a new document.`,
+    }]);
+    toast({ title: 'File removed from chat' });
+  };
+
+  const handleRestoreVersion = (idx) => {
+    if (!docSession || !docSession.versions[idx]) return;
+    setDocSession(prev => prev ? { ...prev, currentVersionIdx: idx, editedData: null } : prev);
+    const v = docSession.versions[idx];
+    setMessages(prev => [...prev, {
+      role: 'assistant',
+      content: `Restored to **${v.label}**. You can now continue editing from this version. Type your next correction below.`,
+    }]);
+  };
+
   const sendMessage = async (overrideText) => {
     const text = (overrideText ?? input).trim();
-    if (!text && images.length === 0) return;
+    if (!text && images.length === 0 && !docSession) return;
     if (loading) return;
+
+    // If a document editing session is active, route to document editing
+    if (docSession && text) {
+      setInput('');
+      await handleDocEdit(text);
+      return;
+    }
 
     const imageUrls = images.map(i => i.url);
     const userMsg = { role: 'user', content: text || '(See attached images)', images: imageUrls };
@@ -294,6 +468,37 @@ export default function AdminAssistant() {
                   <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
                 )}
 
+                {/* Document Analysis Card */}
+                {msg.docAnalysis && (
+                  <DocumentAnalysisCard
+                    data={msg.docAnalysis.data}
+                    fileName={msg.docAnalysis.fileName}
+                    fileType={msg.docAnalysis.fileType}
+                  />
+                )}
+
+                {/* Document Edit Result Card */}
+                {msg.docEdit && (
+                  <>
+                    <DocumentEditResultCard
+                      data={msg.docEdit.data}
+                      fileName={msg.docEdit.fileName}
+                      fileSize={msg.docEdit.fileSize}
+                      versionLabel={msg.docEdit.versionLabel}
+                      onSaveToDocs={() => handleSaveToDocs(msg.docEdit.data)}
+                      onDelete={() => handleDeleteDocFile(msg.docEdit.data)}
+                      onContinueEdit={() => { setInput(''); messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }}
+                    />
+                    {msg.docVersions && (
+                      <DocumentVersionHistory
+                        versions={msg.docVersions.versions}
+                        currentIdx={msg.docVersions.currentIdx}
+                        onRestore={handleRestoreVersion}
+                      />
+                    )}
+                  </>
+                )}
+
                 {/* PDF Download Card */}
                 {msg.pdf && (
                   <div className="mt-3 bg-white border-2 border-outback-charcoal/15 p-4">
@@ -327,7 +532,7 @@ export default function AdminAssistant() {
             </div>
           ))}
 
-          {loading && (
+          {(loading || docAnalyzing) && (
             <div className="flex gap-3">
               <div className="w-8 h-8 shrink-0 bg-outback-red flex items-center justify-center">
                 <Bot className="w-4 h-4 text-white" />
@@ -336,6 +541,7 @@ export default function AdminAssistant() {
                 <span className="w-2 h-2 bg-outback-red/60 rounded-full animate-blink" />
                 <span className="w-2 h-2 bg-outback-red/60 rounded-full animate-blink" style={{ animationDelay: '0.3s' }} />
                 <span className="w-2 h-2 bg-outback-red/60 rounded-full animate-blink" style={{ animationDelay: '0.6s' }} />
+                {docAnalyzing && <span className="text-xs text-muted-foreground ml-2">Analyzing document...</span>}
               </div>
             </div>
           )}
@@ -359,6 +565,19 @@ export default function AdminAssistant() {
           </div>
         )}
 
+        {/* Document session banner */}
+        {docSession && (
+          <DocumentSessionBanner
+            fileName={docSession.file.name}
+            fileType={docSession.file.type}
+            fileSize={docSession.file.size}
+            brandKey={docBrand}
+            onBrandChange={setDocBrand}
+            onClear={clearDocSession}
+            versionCount={docSession.versions.filter(v => v.label !== 'Original').length}
+          />
+        )}
+
         {/* Input */}
         <div className="p-3 border-t-2 border-outback-charcoal/10">
           <div className="flex items-end gap-2">
@@ -370,6 +589,21 @@ export default function AdminAssistant() {
               className="hidden"
               onChange={(e) => { handleImageUpload(e.target.files); e.target.value = ''; }}
             />
+            <input
+              ref={docFileInputRef}
+              type="file"
+              accept=".pdf,.docx,.png,.jpg,.jpeg"
+              className="hidden"
+              onChange={(e) => { handleDocumentUpload(e.target.files); e.target.value = ''; }}
+            />
+            <button
+              onClick={() => docFileInputRef.current?.click()}
+              disabled={docUploading || docAnalyzing || loading}
+              className="w-10 h-10 shrink-0 bg-outback-concrete hover:bg-outback-red hover:text-white text-outback-charcoal flex items-center justify-center transition-colors disabled:opacity-50"
+              title="Upload document to edit (PDF, DOCX, PNG, JPG)"
+            >
+              {docUploading || docAnalyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" />}
+            </button>
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading || loading}
@@ -400,7 +634,7 @@ export default function AdminAssistant() {
             </button>
           </div>
           <p className="text-[10px] text-muted-foreground mt-2 text-center">
-            Upload chat screenshots + say "generate a quote" to get a PDF instantly. Images upload in parallel for speed.
+            📎 Upload a document to edit · 🖼️ Upload chat screenshots to generate quotes/proposals · Type your instructions and press Send
           </p>
         </div>
       </div>
