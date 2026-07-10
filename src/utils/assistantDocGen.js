@@ -11,6 +11,8 @@ CRITICAL RULES:
 - For QUOTES: extract individual line items with quantities and unit prices. A quote is a pricing document.
 - For PROPOSALS: extract features list and line items with amounts. A proposal is a detailed project document — include project summary, delivery details, and all customization features discussed.
 - Always write a thorough response_message summarizing everything you extracted, organized clearly (Client Info, Product Details, Pricing, Delivery, Special Requests). Note any missing critical info.
+- Look for product URLs (e.g. /product/xxx) and extract the product name/ID.
+- Look for approximate product references — e.g. "20ft container pool with staircase" should be captured as product_name with all descriptive details, product_size as "20FT", product_category as "pool".
 
 Determine document_type:
 - "quote" if the user asks for a quote, estimate, pricing, or cost breakdown
@@ -94,8 +96,8 @@ export async function extractDocumentData(userMessage, imageUrls) {
     model: 'claude_sonnet_4_6',
     response_json_schema: EXTRACTION_SCHEMA,
   });
-  // Enrich with real product data from the database
-  return await enrichWithProductData(res);
+  // Enrich with real product data from the database (pass raw text for URL matching)
+  return await enrichWithProductData({ ...res, _raw_text: userMessage });
 }
 
 export async function generateQuoteFromExtracted(extracted) {

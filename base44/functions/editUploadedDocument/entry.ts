@@ -136,6 +136,18 @@ Return the corrected content preserving the same structure, with additional fiel
       payment_info: { type: 'string' },
       features: { type: 'array', items: { type: 'string' } },
       specifications: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, value: { type: 'string' } } } },
+      product_image: { type: 'string' },
+      product_overview: { type: 'string' },
+      key_benefits: { type: 'array', items: { type: 'string' } },
+      whats_included: { type: 'array', items: { type: 'string' } },
+      whats_not_included: { type: 'array', items: { type: 'string' } },
+      customizations: { type: 'array', items: { type: 'string' } },
+      site_preparation: { type: 'string' },
+      installation: { type: 'string' },
+      warranty_info: { type: 'string' },
+      payment_terms: { type: 'string' },
+      next_steps: { type: 'string' },
+      validity_date: { type: 'string' },
       changes_summary: { type: 'string' },
       changes_list: { type: 'array', items: { type: 'string' } },
       warnings: { type: 'array', items: { type: 'string' } },
@@ -158,7 +170,21 @@ Return the corrected content preserving the same structure, with additional fiel
 }
 
 // === PDF GENERATION: Builds professional corrected PDF ===
-function buildCorrectedPDF({ edited, company, brandKey }) {
+async function loadImageBase64(url) {
+  try {
+    const resp = await fetch(url);
+    const blob = await resp.blob();
+    const buffer = await blob.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    const base64 = btoa(binary);
+    const mime = blob.type || 'image/jpeg';
+    return `data:${mime};base64,${base64}`;
+  } catch { return null; }
+}
+
+async function buildCorrectedPDF({ edited, company, brandKey }) {
   const c = getBrandColors(brandKey);
   const CHARCOAL = c.CHARCOAL;
   const RED = c.RED;
@@ -186,7 +212,8 @@ function buildCorrectedPDF({ edited, company, brandKey }) {
   doc.text(docType, 196, 16, { align: 'right' });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(180, 180, 180);
   if (docNum) doc.text('Ref: ' + docNum, 196, 22, { align: 'right' });
-  doc.text(today, 196, 26, { align: 'right' });
+  doc.text('Date: ' + today, 196, 26, { align: 'right' });
+  if (edited.validity_date) doc.text('Valid Until: ' + edited.validity_date, 196, 30, { align: 'right' });
 
   let page = 1;
   let y = 44;
@@ -228,6 +255,23 @@ function buildCorrectedPDF({ edited, company, brandKey }) {
   // Title
   doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...CHARCOAL);
   doc.text(docType, 14, y); y += 10;
+
+  // Product image
+  if (edited.product_image) {
+    const imgData = await loadImageBase64(edited.product_image);
+    if (imgData) {
+      try {
+        doc.addImage(imgData, 'JPEG', 14, y, 80, 50);
+        y += 56;
+      } catch {}
+    }
+  }
+
+  // Product overview
+  if (edited.product_overview) {
+    sectionTitle('Product Overview');
+    paragraph(edited.product_overview);
+  }
 
   // Client info
   if (edited.client_name || edited.client_email || edited.client_phone) {
@@ -314,6 +358,50 @@ function buildCorrectedPDF({ edited, company, brandKey }) {
     y += 2;
   }
 
+  // Key benefits
+  if (edited.key_benefits && edited.key_benefits.length) {
+    sectionTitle('Key Benefits');
+    edited.key_benefits.forEach(b => {
+      const lines = doc.splitTextToSize(String(b), 172);
+      lines.forEach(line => { ensure(5); doc.setFillColor(...RED); doc.circle(16, y - 1.2, 0.7, 'F'); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...CHARCOAL); doc.text(line, 20, y); y += 4.5; });
+      y += 1;
+    });
+    y += 2;
+  }
+
+  // What's included
+  if (edited.whats_included && edited.whats_included.length) {
+    sectionTitle("What's Included");
+    edited.whats_included.forEach(item => {
+      const lines = doc.splitTextToSize(String(item), 170);
+      lines.forEach(line => { ensure(5); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...GREEN); doc.text('✓', 16, y); doc.setFont('helvetica', 'normal'); doc.setTextColor(...CHARCOAL); doc.text(line, 22, y); y += 4.5; });
+      y += 1;
+    });
+    y += 2;
+  }
+
+  // What's not included
+  if (edited.whats_not_included && edited.whats_not_included.length) {
+    sectionTitle("What's Not Included");
+    edited.whats_not_included.forEach(item => {
+      const lines = doc.splitTextToSize(String(item), 170);
+      lines.forEach(line => { ensure(5); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...RED); doc.text('✗', 16, y); doc.setFont('helvetica', 'normal'); doc.setTextColor(...CHARCOAL); doc.text(line, 22, y); y += 4.5; });
+      y += 1;
+    });
+    y += 2;
+  }
+
+  // Customizations
+  if (edited.customizations && edited.customizations.length) {
+    sectionTitle('Customizations & Optional Upgrades');
+    edited.customizations.forEach(c => {
+      const lines = doc.splitTextToSize(String(c), 172);
+      lines.forEach(line => { ensure(5); doc.setFillColor(...YELLOW); doc.circle(16, y - 1.2, 0.7, 'F'); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...CHARCOAL); doc.text(line, 20, y); y += 4.5; });
+      y += 1;
+    });
+    y += 2;
+  }
+
   // General sections
   if (edited.sections && edited.sections.length) {
     edited.sections.forEach(section => {
@@ -324,11 +412,21 @@ function buildCorrectedPDF({ edited, company, brandKey }) {
   }
 
   // Delivery
-  if (edited.delivery_info) { sectionTitle('Delivery'); paragraph(edited.delivery_info); y += 2; }
+  if (edited.delivery_info) { sectionTitle('Delivery & Timeline'); paragraph(edited.delivery_info); y += 2; }
+  // Site preparation
+  if (edited.site_preparation) { sectionTitle('Site Preparation & Access'); paragraph(edited.site_preparation); y += 2; }
+  // Installation
+  if (edited.installation) { sectionTitle('Installation & Setup'); paragraph(edited.installation); y += 2; }
   // Payment
   if (edited.payment_info) { sectionTitle('Payment Information'); paragraph(edited.payment_info); y += 2; }
+  // Warranty
+  if (edited.warranty_info) { sectionTitle('Warranty'); paragraph(edited.warranty_info); y += 2; }
+  // Payment terms
+  if (edited.payment_terms) { sectionTitle('Payment Terms & Options'); paragraph(edited.payment_terms); y += 2; }
   // Terms
   if (edited.terms) { sectionTitle('Terms & Conditions'); paragraph(edited.terms); y += 2; }
+  // Next steps
+  if (edited.next_steps) { sectionTitle('Next Steps'); paragraph(edited.next_steps); y += 2; }
 
   // Footer
   doc.setDrawColor(200, 200, 200); doc.setLineWidth(0.2); doc.line(14, 282, 196, 282);
@@ -445,7 +543,7 @@ Deno.serve(async (req) => {
       if (!body.edited_data) return Response.json({ error: 'edited_data is required for generate mode' }, { status: 400 });
 
       const edited = body.edited_data;
-      const doc = buildCorrectedPDF({ edited, company, brandKey });
+      const doc = await buildCorrectedPDF({ edited, company, brandKey });
       const pdfBytes = doc.output('arraybuffer');
       const baseName = (file_name || 'document').replace(/\.[^/.]+$/, '');
       const fileName = baseName + '-' + Date.now().toString().slice(-6) + '.pdf';
@@ -486,7 +584,7 @@ Deno.serve(async (req) => {
     const edited = await applyEdits(base44, extractedContent, instructions, brandKey, previous_analysis);
     if (!edited) return Response.json({ error: 'Failed to apply edits. Please try rephrasing your instructions.' }, { status: 500 });
 
-    const doc = buildCorrectedPDF({ edited, company, brandKey });
+    const doc = await buildCorrectedPDF({ edited, company, brandKey });
     const pdfBytes = doc.output('arraybuffer');
     const baseName = (file_name || 'document').replace(/\.[^/.]+$/, '');
     const fileName = baseName + '-' + Date.now().toString().slice(-6) + '.pdf';
