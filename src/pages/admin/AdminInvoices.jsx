@@ -39,6 +39,10 @@ export default function AdminInvoices() {
   const [analyzing, setAnalyzing] = useState(false);
   const [showAiBuilder, setShowAiBuilder] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
+  const [paymentMethod, setPaymentMethod] = useState('wire');
+  const [depositType, setDepositType] = useState('full');
+  const [depositAmount, setDepositAmount] = useState(0);
+  const [balanceDueDate, setBalanceDueDate] = useState('');
 
   useEffect(() => {
     base44.entities.Order.filter({}, '-created_date', 100)
@@ -212,7 +216,7 @@ export default function AdminInvoices() {
     setGenerating(true);
     if (sendEmail) setEmailing(true);
     try {
-      const payload = { order_id: selected.id, brand_key: brandKey };
+      const payload = { order_id: selected.id, brand_key: brandKey, payment_method: paymentMethod, deposit_type: depositType, deposit_amount: Number(depositAmount) || 0, balance_due_date: balanceDueDate };
       if (sendEmail && email) { payload.send_email = true; payload.client_email = email; }
       const res = await base44.functions.invoke('generateInvoice', payload);
       const data = res.data || res;
@@ -404,6 +408,86 @@ export default function AdminInvoices() {
             <span className="font-heading font-bold uppercase text-sm">Total</span>
             <span className="font-heading font-black text-xl text-outback-red">${(selected.total || 0).toLocaleString()}</span>
           </div>
+
+          {/* Payment Method Selection */}
+          <div className="mb-4">
+            <label className="block text-xs font-bold uppercase text-muted-foreground mb-2">Payment Method</label>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { key: 'wire', label: 'Wire Transfer' },
+                { key: 'ach', label: 'ACH Transfer' },
+                { key: 'credit_card', label: 'Credit Card' },
+              ].map(method => (
+                <button
+                  key={method.key}
+                  onClick={() => setPaymentMethod(method.key)}
+                  className={`p-2.5 border-2 text-xs font-bold uppercase transition-all ${paymentMethod === method.key ? 'border-outback-red bg-outback-concrete text-outback-red' : 'border-outback-charcoal/10 text-outback-charcoal hover:border-outback-charcoal/30'}`}
+                >
+                  {method.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Deposit Configuration */}
+          <div className="mb-4">
+            <label className="block text-xs font-bold uppercase text-muted-foreground mb-2">Payment Schedule</label>
+            <div className="grid grid-cols-3 gap-2 mb-2">
+              {[
+                { key: 'full', label: 'Full Payment' },
+                { key: 'percentage', label: '% Deposit' },
+                { key: 'fixed', label: 'Fixed Deposit' },
+              ].map(opt => (
+                <button
+                  key={opt.key}
+                  onClick={() => setDepositType(opt.key)}
+                  className={`p-2.5 border-2 text-xs font-bold uppercase transition-all ${depositType === opt.key ? 'border-outback-red bg-outback-concrete text-outback-red' : 'border-outback-charcoal/10 text-outback-charcoal hover:border-outback-charcoal/30'}`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {depositType !== 'full' && (
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">{depositType === 'percentage' ? 'Deposit %' : 'Deposit Amount ($)'}</label>
+                  <input
+                    type="number"
+                    value={depositAmount}
+                    onChange={e => setDepositAmount(e.target.value)}
+                    placeholder={depositType === 'percentage' ? '50' : '5000'}
+                    className="w-full h-9 px-3 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">Balance Due</label>
+                  <input
+                    type="text"
+                    value={balanceDueDate}
+                    onChange={e => setBalanceDueDate(e.target.value)}
+                    placeholder="Before delivery"
+                    className="w-full h-9 px-3 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+            {depositType !== 'full' && Number(depositAmount) > 0 && (
+              <div className="mt-2 p-3 bg-outback-concrete text-xs flex justify-between">
+                {depositType === 'percentage' ? (
+                  <>
+                    <span>Deposit: <strong className="text-outback-red">${Math.round((selected.total || 0) * (Number(depositAmount) || 0) / 100).toLocaleString()}</strong></span>
+                    <span>Balance: <strong className="text-outback-red">${((selected.total || 0) - Math.round((selected.total || 0) * (Number(depositAmount) || 0) / 100)).toLocaleString()}</strong></span>
+                  </>
+                ) : (
+                  <>
+                    <span>Deposit: <strong className="text-outback-red">${(Number(depositAmount) || 0).toLocaleString()}</strong></span>
+                    <span>Balance: <strong className="text-outback-red">${((selected.total || 0) - (Number(depositAmount) || 0)).toLocaleString()}</strong></span>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
           <button onClick={() => generateInvoice(false)} disabled={generating} className="w-full h-14 bg-outback-red hover:bg-red-700 disabled:opacity-40 text-white font-heading font-bold uppercase text-sm tracking-wider flex items-center justify-center gap-3 transition-colors">
             {generating ? <><Loader2 className="w-5 h-5 animate-spin" /> Generating Invoice...</> : <><Receipt className="w-5 h-5" /> Generate {BRAND_LABELS[brandKey]} Invoice</>}
           </button>

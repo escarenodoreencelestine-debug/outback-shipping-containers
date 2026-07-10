@@ -123,7 +123,7 @@ function fmtAddr(addr) {
   return parts.join(', ');
 }
 
-function buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNumber, aiContent }) {
+function buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNumber, aiContent, paymentMethod, depositType, depositAmount, balanceDueDate }) {
   const c = getBrandColors(brandKey);
   const CHARCOAL = c.CHARCOAL;
   const RED = c.RED;
@@ -264,14 +264,35 @@ function buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNum
   if (aiContent && aiContent.payment_narrative) {
     y = paragraph(doc, y, aiContent.payment_narrative, pager);
   }
-  if (paymentSettings && paymentSettings.bank_name) {
-    y = keyValue(doc, y, 'Bank', paymentSettings.bank_name, pager);
-    y = keyValue(doc, y, 'Account Name', paymentSettings.account_name, pager);
-    y = keyValue(doc, y, 'Account Number', paymentSettings.account_number, pager);
-    if (paymentSettings.routing_number) y = keyValue(doc, y, 'Routing Number', paymentSettings.routing_number, pager);
-    y = paragraph(doc, y, 'Please include the invoice number (' + invoiceNumber + ') as a payment reference. Once payment is confirmed, a receipt and Bill of Sale will be issued.', pager);
-  } else if (!aiContent || !aiContent.payment_narrative) {
-    y = paragraph(doc, y, 'Payment can be made via wire transfer or credit card. Please contact us for payment details. Once payment is confirmed, a receipt and Bill of Sale will be issued.', pager);
+  if (paymentMethod === 'credit_card') {
+    y = keyValue(doc, y, 'Payment Method', 'Credit Card (secure online link)', pager);
+    y = paragraph(doc, y, 'A secure payment link will be sent to your email. Click the link to complete your payment securely online. A 3% processing fee applies to credit card transactions. Include the invoice number (' + invoiceNumber + ') as a reference.', pager);
+  } else if (paymentMethod === 'ach') {
+    if (paymentSettings && paymentSettings.bank_name) {
+      y = keyValue(doc, y, 'Bank', paymentSettings.bank_name, pager);
+      y = keyValue(doc, y, 'Account Name', paymentSettings.account_name, pager);
+      y = keyValue(doc, y, 'Account Number', paymentSettings.account_number, pager);
+      if (paymentSettings.ach_routing_number) y = keyValue(doc, y, 'ACH Routing Number', paymentSettings.ach_routing_number, pager);
+    }
+    y = paragraph(doc, y, 'Payment via ACH Transfer: Initiate an ACH transfer from your bank using the details above. Include the invoice number (' + invoiceNumber + ') as a reference. Once payment is confirmed, a receipt and Bill of Sale will be issued.', pager);
+  } else if (paymentMethod === 'wire') {
+    if (paymentSettings && paymentSettings.bank_name) {
+      y = keyValue(doc, y, 'Bank', paymentSettings.bank_name, pager);
+      y = keyValue(doc, y, 'Account Name', paymentSettings.account_name, pager);
+      y = keyValue(doc, y, 'Account Number', paymentSettings.account_number, pager);
+      if (paymentSettings.routing_number) y = keyValue(doc, y, 'Routing Number (Wire)', paymentSettings.routing_number, pager);
+    }
+    y = paragraph(doc, y, 'Payment via Wire Transfer: Initiate a wire transfer from your bank using the details above. Include the invoice number (' + invoiceNumber + ') as a reference. Once payment is confirmed, a receipt and Bill of Sale will be issued.', pager);
+  } else {
+    if (paymentSettings && paymentSettings.bank_name) {
+      y = keyValue(doc, y, 'Bank', paymentSettings.bank_name, pager);
+      y = keyValue(doc, y, 'Account Name', paymentSettings.account_name, pager);
+      y = keyValue(doc, y, 'Account Number', paymentSettings.account_number, pager);
+      if (paymentSettings.routing_number) y = keyValue(doc, y, 'Routing Number', paymentSettings.routing_number, pager);
+      y = paragraph(doc, y, 'Please include the invoice number (' + invoiceNumber + ') as a payment reference. Once payment is confirmed, a receipt and Bill of Sale will be issued.', pager);
+    } else if (!aiContent || !aiContent.payment_narrative) {
+      y = paragraph(doc, y, 'Payment can be made via wire transfer or credit card. Please contact us for payment details. Once payment is confirmed, a receipt and Bill of Sale will be issued.', pager);
+    }
   }
   y += 2;
 
@@ -283,6 +304,24 @@ function buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNum
   y = keyValue(doc, y, 'Method', payMethod, pager);
   y = keyValue(doc, y, 'Amount Due', '$' + total.toLocaleString(), pager);
   y += 2;
+
+  // Payment Schedule (deposit/balance)
+  if (depositType && depositType !== 'full') {
+    y = sectionTitle(doc, y, 'PAYMENT SCHEDULE', brandKey);
+    let depositValue = 0;
+    if (depositType === 'percentage') {
+      depositValue = Math.round(total * (Number(depositAmount) || 0) / 100);
+      y = keyValue(doc, y, 'Deposit (' + (Number(depositAmount) || 0) + '%)', '$' + depositValue.toLocaleString(), pager);
+    } else if (depositType === 'fixed') {
+      depositValue = Number(depositAmount) || 0;
+      y = keyValue(doc, y, 'Deposit (Fixed)', '$' + depositValue.toLocaleString(), pager);
+    }
+    const balance = total - depositValue;
+    y = keyValue(doc, y, 'Balance Due', '$' + balance.toLocaleString(), pager);
+    if (balanceDueDate) y = keyValue(doc, y, 'Balance Due Date', balanceDueDate, pager);
+    y = paragraph(doc, y, 'A deposit of $' + depositValue.toLocaleString() + ' is required to initiate production. The remaining balance of $' + balance.toLocaleString() + ' is due ' + (balanceDueDate || 'before delivery') + '. Once full payment is received, a receipt and Bill of Sale will be issued.', pager);
+    y += 2;
+  }
 
   // Delivery
   if (order.estimated_delivery) {
@@ -369,7 +408,7 @@ Deno.serve(async (req) => {
     if (user.role !== 'admin') return Response.json({ error: 'Forbidden - admin only' }, { status: 403 });
 
     const body = await req.json().catch(() => ({}));
-    const { order_id, brand_key, send_email, client_email } = body;
+    const { order_id, brand_key, send_email, client_email, payment_method, deposit_type, deposit_amount, balance_due_date } = body;
 
     if (!order_id) return Response.json({ error: 'order_id is required' }, { status: 400 });
     const brandKey = brand_key || 'outback';
@@ -408,7 +447,8 @@ ORDER NUMBER: ${order.order_number || order.id}
 ITEMS: ${itemsList}
 TOTAL DUE: $${(Number(order.total) || 0).toLocaleString()}
 PAYMENT DUE: Within ${dw} hours (by ${dd})
-PAYMENT METHOD: ${order.payment_method || 'Wire transfer or credit card'}
+PAYMENT METHOD: ${payment_method || order.payment_method || 'Wire transfer or credit card'}
+DEPOSIT SCHEDULE: ${deposit_type === 'full' || !deposit_type ? 'Full payment required' : deposit_type === 'percentage' ? (deposit_amount + '% deposit, balance before delivery') : ('$' + deposit_amount + ' deposit, balance before delivery')}
 COMPANY: ${company.company_name || 'Lease Lane Containers LLC'}
 
 Generate the following content for this invoice. Be professional, clear, and natural.
@@ -428,7 +468,7 @@ Generate the following content for this invoice. Be professional, clear, and nat
       aiContent = aiRes;
     } catch (e) {}
 
-    const doc = buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNumber, aiContent });
+    const doc = buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNumber, aiContent, paymentMethod: payment_method, depositType: deposit_type, depositAmount: deposit_amount, balanceDueDate: balance_due_date });
     const pdfBytes = doc.output('arraybuffer');
     const fileName = invoiceNumber + '.pdf';
     const file = new File([new Uint8Array(pdfBytes)], fileName, { type: 'application/pdf' });
