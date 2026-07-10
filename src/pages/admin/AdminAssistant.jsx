@@ -6,8 +6,9 @@ import { useToast } from '@/components/ui/use-toast';
 import ReactMarkdown from 'react-markdown';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import { isDocumentRequest, extractDocumentData, generateQuoteFromExtracted, generateProposalFromExtracted } from '@/utils/assistantDocGen';
-import { validateDocumentFile, uploadDocumentSecurely, analyzeDocument, editDocument, saveToDocuments } from '@/utils/documentEditor';
+import { validateDocumentFile, uploadDocumentSecurely, analyzeDocument, editDocument, previewDocument, generateCorrectedPDF, saveToDocuments } from '@/utils/documentEditor';
 import { DocumentAnalysisCard, DocumentEditResultCard, DocumentVersionHistory, DocumentSessionBanner } from '@/components/admin/DocumentEditCard';
+import DocumentPreviewCard from '@/components/admin/DocumentPreviewCard';
 
 const SYSTEM_PROMPT = `You are the built-in AI assistant for Outback Shipping Containers LLC — a premium shipping container e-commerce platform with nationwide sales, delivery, and custom solutions. You are embedded directly in the admin dashboard and serve as the admin's personal AI assistant.
 
@@ -72,6 +73,7 @@ export default function AdminAssistant() {
   const [docUploading, setDocUploading] = useState(false);
   const [docAnalyzing, setDocAnalyzing] = useState(false);
   const [docBrand, setDocBrand] = useState('outback');
+  const [pendingPreview, setPendingPreview] = useState(null);
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
   const docFileInputRef = useRef(null);
@@ -183,13 +185,44 @@ export default function AdminAssistant() {
     setMessages(prev => [...prev, { role: 'user', content: instructions }]);
 
     try {
-      const result = await editDocument({
+      const preview = await previewDocument({
         fileUrl: docSession.file.url,
         fileName: docSession.file.name,
         fileType: docSession.file.type,
         instructions,
         brandKey: docBrand,
         previousAnalysis: docSession.editedData || docSession.analysis?.extracted_data,
+      });
+
+      const previewId = Date.now();
+      setPendingPreview({ id: previewId, data: preview });
+
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: `I've analyzed your requested changes. Please review the summary below and confirm to generate the corrected PDF.`,
+        docPreview: {
+          id: previewId,
+          data: preview,
+          fileName: docSession.file.name,
+        },
+      }]);
+    } catch (e) {
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: `⚠️ I ran into an error analyzing your instructions: ${e.message}. Please try rephrasing.`,
+      }]);
+    }
+    setLoading(false);
+  };
+
+  const handleConfirmGenerate = async (previewData) => {
+    if (!docSession) return;
+    setLoading(true);
+    try {
+      const result = await generateCorrectedPDF({
+        editedData: previewData.edited_data,
+        fileName: docSession.file.name,
+        brandKey: docBrand,
       });
 
       const versionNum = docSession.versions.filter(v => v.label !== 'Original').length + 1;
@@ -228,13 +261,32 @@ export default function AdminAssistant() {
           content: `⚠️ **Preservation notices:**\n${result.warnings.map(w => '- ' + w).join('\n')}`,
         }]);
       }
+
+      setPendingPreview(null);
     } catch (e) {
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: `⚠️ I ran into an error applying the edits: ${e.message}. Please try rephrasing your instructions.`,
+        content: `⚠️ I ran into an error generating the PDF: ${e.message}. Please try again.`,
       }]);
     }
     setLoading(false);
+  };
+
+  const handleCancelPreview = () => {
+    setPendingPreview(null);
+    setMessages(prev => [...prev, {
+      role: 'assistant',
+      content: `Preview cancelled. You can revise your instructions and try again — type your updated correction below.`,
+    }]);
+  };
+
+  const handleRenameVersion = (idx, newLabel) => {
+    if (!docSession || !docSession.versions[idx]) return;
+    setDocSession(prev => prev ? {
+      ...prev,
+      versions: prev.versions.map((v, i) => i === idx ? { ...v, label: newLabel } : v),
+    } : prev);
+    toast({ title: 'Version renamed', description: `Saved as "${newLabel}"` });
   };
 
   const handleSaveToDocs = async (editData) => {
@@ -477,6 +529,17 @@ export default function AdminAssistant() {
                   />
                 )}
 
+                {/* Document Preview Card */}
+                {msg.docPreview && (
+                  <DocumentPreviewCard
+                    data={msg.docPreview.data}
+                    fileName={msg.docPreview.fileName}
+                    onGenerate={() => handleConfirmGenerate(msg.docPreview.data)}
+                    onCancel={handleCancelPreview}
+                    generating={loading && pendingPreview?.id === msg.docPreview.id}
+                  />
+                )}
+
                 {/* Document Edit Result Card */}
                 {msg.docEdit && (
                   <>
@@ -494,6 +557,7 @@ export default function AdminAssistant() {
                         versions={msg.docVersions.versions}
                         currentIdx={msg.docVersions.currentIdx}
                         onRestore={handleRestoreVersion}
+                        onRename={handleRenameVersion}
                       />
                     )}
                   </>

@@ -106,11 +106,28 @@ export function DocumentEditResultCard({ data, fileName, fileSize, onSaveToDocs,
         </div>
       )}
 
+      {/* Unverified info */}
+      {data.unverified_info && data.unverified_info.length > 0 && (
+        <div className="bg-blue-50 border-l-4 border-blue-500 p-3 mb-3">
+          <div className="flex items-center gap-2 mb-1">
+            <AlertTriangle className="w-3.5 h-3.5 text-blue-600" />
+            <span className="text-xs font-heading font-bold uppercase text-blue-800">Could Not Verify</span>
+          </div>
+          {data.unverified_info.map((info, i) => (
+            <p key={i} className="text-xs text-blue-800 leading-relaxed">• {info}</p>
+          ))}
+        </div>
+      )}
+
       {/* File metadata */}
-      <div className="grid grid-cols-3 gap-2 mb-3 text-center">
+      <div className="grid grid-cols-4 gap-2 mb-3 text-center">
         <div className="bg-outback-concrete p-2">
           <div className="text-[9px] uppercase text-muted-foreground font-bold">Type</div>
           <div className="text-xs font-mono font-bold text-outback-charcoal">PDF</div>
+        </div>
+        <div className="bg-outback-concrete p-2">
+          <div className="text-[9px] uppercase text-muted-foreground font-bold">Size</div>
+          <div className="text-xs font-mono font-bold text-outback-charcoal">{formatFileSize(fileSize || 0)}</div>
         </div>
         <div className="bg-outback-concrete p-2">
           <div className="text-[9px] uppercase text-muted-foreground font-bold">Pages</div>
@@ -156,8 +173,15 @@ export function DocumentEditResultCard({ data, fileName, fileSize, onSaveToDocs,
 }
 
 // === VERSION HISTORY CARD ===
-export function DocumentVersionHistory({ versions, onDownload, onRestore, currentIdx }) {
+export function DocumentVersionHistory({ versions, onDownload, onRestore, onRename, currentIdx }) {
+  const [editingIdx, setEditingIdx] = useState(null);
+  const [editLabel, setEditLabel] = useState('');
   if (!versions || versions.length === 0) return null;
+
+  const commitRename = (idx) => {
+    if (editLabel.trim() && onRename) onRename(idx, editLabel.trim());
+    setEditingIdx(null);
+  };
 
   return (
     <div className="mt-3 bg-white border-2 border-outback-charcoal/10 p-4">
@@ -172,17 +196,35 @@ export function DocumentVersionHistory({ versions, onDownload, onRestore, curren
               {v.label === 'Original' ? 'ORIG' : 'V' + (i)}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-xs font-medium text-outback-charcoal truncate">{v.label}</div>
-              <div className="text-[10px] text-muted-foreground">
-                {v.date ? new Date(v.date).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}
-                {v.changes ? ' · ' + v.changes.substring(0, 60) + (v.changes.length > 60 ? '...' : '') : ''}
-              </div>
+              {editingIdx === i ? (
+                <input
+                  autoFocus
+                  value={editLabel}
+                  onChange={(e) => setEditLabel(e.target.value)}
+                  onBlur={() => commitRename(i)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') commitRename(i); if (e.key === 'Escape') setEditingIdx(null); }}
+                  className="w-full h-6 px-1.5 text-xs border border-outback-red focus:outline-none"
+                />
+              ) : (
+                <>
+                  <div className="text-xs font-medium text-outback-charcoal truncate">{v.label}</div>
+                  <div className="text-[10px] text-muted-foreground">
+                    {v.date ? new Date(v.date).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}
+                    {v.changes ? ' · ' + v.changes.substring(0, 60) + (v.changes.length > 60 ? '...' : '') : ''}
+                  </div>
+                </>
+              )}
             </div>
             <div className="flex items-center gap-1 shrink-0">
               {v.url && (
                 <a href={v.url} target="_blank" rel="noopener noreferrer" className="w-7 h-7 bg-white border border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal flex items-center justify-center" title="Download">
                   <Download className="w-3 h-3" />
                 </a>
+              )}
+              {onRename && i !== 0 && editingIdx !== i && (
+                <button onClick={() => { setEditingIdx(i); setEditLabel(v.label); }} className="w-7 h-7 bg-white border border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal flex items-center justify-center" title="Rename version">
+                  <Edit3 className="w-3 h-3" />
+                </button>
               )}
               {i !== currentIdx && v.url && (
                 <button onClick={() => onRestore(i)} className="w-7 h-7 bg-white border border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal flex items-center justify-center" title="Restore this version">

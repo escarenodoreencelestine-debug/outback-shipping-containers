@@ -98,7 +98,8 @@ RULES:
    - If the document contains information from a different company, set company_mismatch to true and explain in company_mismatch_warning.
    - Do NOT mix company identities. Use only ${companyName} branding, contact details, and policies.
 5. If you cannot confidently preserve an element (signature, complex blueprint, embedded form, unusual font), add a warning string to the warnings array.
-6. Return the full corrected content with a clear summary of what was changed.
+6. If you cannot confidently verify certain information (unclear handwriting, ambiguous pricing, missing dates, illegible text), list each item in the unverified_info array.
+7. Return the full corrected content with a clear summary of what was changed.
 
 Return the corrected content preserving the same structure, with additional fields for changes and warnings.`;
 
@@ -130,6 +131,7 @@ Return the corrected content preserving the same structure, with additional fiel
       changes_summary: { type: 'string' },
       changes_list: { type: 'array', items: { type: 'string' } },
       warnings: { type: 'array', items: { type: 'string' } },
+      unverified_info: { type: 'array', items: { type: 'string' } },
       pages_affected: { type: 'string' },
     }
   };
@@ -368,14 +370,17 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const { mode, file_url, file_name, file_type, instructions, brand_key, previous_analysis } = body;
 
-    if (!file_url) return Response.json({ error: 'file_url is required' }, { status: 400 });
+    // Generate mode only needs edited_data, not file_url
+    if (!file_url && mode !== 'generate') return Response.json({ error: 'file_url is required' }, { status: 400 });
     const brandKey = brand_key || 'outback';
 
-    // Validate file type
+    // Validate file type (generate mode doesn't need a file)
     const ft = (file_type || '').toLowerCase();
-    const allowed = ['pdf', 'docx', 'png', 'jpg', 'jpeg', 'image'];
-    if (!allowed.some(t => ft.includes(t))) {
-      return Response.json({ error: 'Unsupported file type. Supported: PDF, DOCX, PNG, JPG, JPEG.' }, { status: 400 });
+    if (mode !== 'generate') {
+      const allowed = ['pdf', 'docx', 'png', 'jpg', 'jpeg', 'image'];
+      if (!allowed.some(t => ft.includes(t))) {
+        return Response.json({ error: 'Unsupported file type. Supported: PDF, DOCX, PNG, JPG, JPEG.' }, { status: 400 });
+      }
     }
 
     // Fetch company profile
@@ -383,7 +388,7 @@ Deno.serve(async (req) => {
     const company = profiles[0] || { company_name: brandKey === 'leaselane' ? 'Lease Lane Containers LLC' : 'Outback Shipping Containers LLC' };
 
     // === ANALYZE MODE ===
-    if (mode === 'analyze' || (!instructions && !previous_analysis)) {
+    if (mode === 'analyze' || (!mode && !instructions && !previous_analysis)) {
       const extracted = await extractDocumentContent(base44, file_url, ft);
       if (!extracted) {
         return Response.json({
@@ -412,7 +417,70 @@ Deno.serve(async (req) => {
       });
     }
 
-    // === EDIT MODE ===
+    // === PREVIEW MODE — LLM analyzes edits WITHOUT generating PDF ===
+    if (mode === 'preview') {
+      if (!instructions) return Response.json({ error: 'instructions are required for preview mode' }, { status: 400 });
+
+      let extractedContent = previous_analysis || null;
+      if (!extractedContent) {
+        extractedContent = await extractDocumentContent(base44, file_url, ft);
+      }
+      if (!extractedContent) {
+        return Response.json({
+          error: 'Could not read the document for editing. The file may be corrupted, password-protected, or unreadable. Please upload a clearer or unlocked copy.',
+        }, { status: 422 });
+      }
+
+      const edited = await applyEdits(base44, extractedContent, instructions, brandKey, previous_analysis);
+      if (!edited) return Response.json({ error: 'Failed to analyze edit instructions. Please try rephrasing.' }, { status: 500 });
+
+      return Response.json({
+        success: true,
+        mode: 'preview',
+        document_type: edited.document_type || 'other',
+        detected_company: edited.detected_company || '',
+        company_mismatch: edited.company_mismatch || false,
+        company_mismatch_warning: edited.company_mismatch_warning || '',
+        changes_summary: edited.changes_summary || 'Changes will be applied.',
+        changes_list: edited.changes_list || [],
+        pages_affected: edited.pages_affected || '1',
+        unverified_info: edited.unverified_info || [],
+        warnings: edited.warnings || [],
+        edited_data: edited,
+      });
+    }
+
+    // === GENERATE MODE — builds PDF from already-analyzed edit data ===
+    if (mode === 'generate') {
+      if (!body.edited_data) return Response.json({ error: 'edited_data is required for generate mode' }, { status: 400 });
+
+      const edited = body.edited_data;
+      const doc = buildCorrectedPDF({ edited, company, brandKey });
+      const pdfBytes = doc.output('arraybuffer');
+      const baseName = (file_name || 'document').replace(/\.[^/.]+$/, '');
+      const fileName = 'Corrected-' + baseName + '-' + Date.now().toString().slice(-6) + '.pdf';
+      const file = new File([new Uint8Array(pdfBytes)], fileName, { type: 'application/pdf' });
+      const upRes = await base44.asServiceRole.integrations.Core.UploadFile({ file });
+      const fileUrl = upRes.file_url;
+
+      return Response.json({
+        success: true,
+        mode: 'generate',
+        pdf_url: fileUrl,
+        pdf_file_name: fileName,
+        changes_summary: edited.changes_summary || 'Changes applied successfully.',
+        changes_list: edited.changes_list || [],
+        document_type: edited.document_type || 'other',
+        pages_affected: edited.pages_affected || '1',
+        warnings: edited.warnings || [],
+        unverified_info: edited.unverified_info || [],
+        company_mismatch: edited.company_mismatch || false,
+        company_mismatch_warning: edited.company_mismatch_warning || '',
+        edited_data: edited,
+      });
+    }
+
+    // === EDIT MODE (legacy — preview + generate combined) ===
     if (!instructions) return Response.json({ error: 'instructions are required for edit mode' }, { status: 400 });
 
     let extractedContent = previous_analysis || null;
@@ -446,6 +514,7 @@ Deno.serve(async (req) => {
       document_type: edited.document_type || 'other',
       pages_affected: edited.pages_affected || '1',
       warnings: edited.warnings || [],
+      unverified_info: edited.unverified_info || [],
       company_mismatch: edited.company_mismatch || false,
       company_mismatch_warning: edited.company_mismatch_warning || '',
       edited_data: edited,

@@ -111,3 +111,30 @@ export function formatFileSize(bytes) {
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
+
+export async function previewDocument({ fileUrl, fileName, fileType, instructions, brandKey, previousAnalysis }) {
+  const res = await base44.functions.invoke('editUploadedDocument', {
+    mode: 'preview',
+    file_url: fileUrl,
+    file_name: fileName,
+    file_type: fileType,
+    instructions,
+    brand_key: brandKey,
+    previous_analysis: previousAnalysis,
+  });
+  const data = res.data || res;
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+
+export async function generateCorrectedPDF({ editedData, fileName, brandKey }) {
+  const res = await base44.functions.invoke('editUploadedDocument', {
+    mode: 'generate',
+    file_name: fileName,
+    brand_key: brandKey,
+    edited_data: editedData,
+  });
+  const data = res.data || res;
+  if (data.error) throw new Error(data.error);
+  return data;
+}
