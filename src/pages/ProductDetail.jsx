@@ -24,6 +24,7 @@ import WarrantyTab from '@/components/products/tabs/WarrantyTab';
 import ReviewsTab from '@/components/products/tabs/ReviewsTab';
 import FAQTab from '@/components/products/tabs/FAQTab';
 import BlueprintsTab from '@/components/products/tabs/BlueprintsTab';
+import ConstructionGuideSection from '@/components/products/ConstructionGuideSection';
 import EngineeringDownloads from '@/components/products/EngineeringDownloads';
 import { useRecentlyViewed } from '@/lib/cartStore';
 import {
@@ -177,6 +178,9 @@ export default function ProductDetail() {
           <TabsContent value="blueprints" className="p-6 md:p-8"><BlueprintsTab product={product} /></TabsContent>
         </Tabs>
       </div>
+
+      {/* Construction Guide */}
+      <ConstructionGuideSection product={product} />
 
       {/* Engineering Downloads */}
       <EngineeringDownloads product={product} specGroups={specGroups} warranty={warranty} description={description} sitePrep={sitePrep} />

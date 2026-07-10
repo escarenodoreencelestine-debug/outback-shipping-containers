@@ -46,9 +46,20 @@ const NOTICE_BG = [255, 248, 230];
    SVG → PNG RENDERER
    Blob URL approach with timeout guard for reliability.
    ============================================================ */
+/**
+ * Sanitizes an SVG string by escaping stray '&' characters that aren't
+ * part of valid XML entities (&amp; &lt; &gt; &quot; &apos; &#...).
+ * This prevents XML parse failures when loading SVGs as Images.
+ */
+function sanitizeSvgXml(svg) {
+  if (!svg) return svg;
+  return svg.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+);)/g, '&amp;');
+}
+
 async function renderSvgToPng(svgString) {
+  const sanitized = sanitizeSvgXml(svgString);
   const parser = new DOMParser();
-  const doc = parser.parseFromString(svgString, 'image/svg+xml');
+  const doc = parser.parseFromString(sanitized, 'image/svg+xml');
   const svgEl = doc.documentElement;
 
   if (!svgEl || svgEl.tagName.toLowerCase() !== 'svg') {
@@ -58,7 +69,8 @@ async function renderSvgToPng(svgString) {
   if (!svgEl.getAttribute('width')) svgEl.setAttribute('width', String(SVG_W));
   if (!svgEl.getAttribute('height')) svgEl.setAttribute('height', String(SVG_H));
 
-  const xml = new XMLSerializer().serializeToString(svgEl);
+  const rawXml = new XMLSerializer().serializeToString(svgEl);
+  const xml = sanitizeSvgXml(rawXml);
   const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
 

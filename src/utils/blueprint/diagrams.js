@@ -433,7 +433,7 @@ export function structuralDiagram(product, dims, sheetNum, totalSheets) {
     ${loadNotes}
     <text x="${rx + cw / 2}" y="${ry - 42}" fill="#151515" font-family="'Inter Tight', sans-serif" font-weight="800" font-size="10" text-anchor="middle">STRUCTURAL PLAN — FRAMING + MATERIALS</text>
     <text x="${rx}" y="${ry + ch + 75}" fill="#6b6b6b" font-family="monospace" font-size="7">ISO 1496-1:2013 · 8 CORNER CASTINGS / 86K LB EA / STACKABLE 9-HIGH${isHighCube ? ' · HIGH CUBE 9\'6"' : ''}${isDoubleDoor ? ' · DOUBLE DOOR' : ''}</text>
-    <text x="${rx + cw}" y="${ry + ch + 75}" fill="#C1121F" font-family="monospace" font-size="7" text-anchor="end">SEE SECT B & C FOR ASSEMBLY DETAILS</text>`;
+    <text x="${rx + cw}" y="${ry + ch + 75}" fill="#C1121F" font-family="monospace" font-size="7" text-anchor="end">SEE SECT B &amp; C FOR ASSEMBLY DETAILS</text>`;
   return { key: 'bp-structural', title: 'Structural Diagram', desc: 'Steel frame (ASTM A36), ISO 1161 corner castings (86,000 lb each), cross-members, corrugated Corten walls, door system, ' + (hasInsulation ? 'R-' + (isHighCube ? '21' : '13') + ' insulation, ' : '') + 'load calculations (ASCE 7-22), material specs, and section cut references for this ' + kind + ' model.', svg: frame(inner, product, 'Structural Diagram', sheetNum, totalSheets) };
 }
 
