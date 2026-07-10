@@ -29,9 +29,11 @@ export default function AdminAudit() {
       const data = res.data || res;
       if (data.success) {
         setAuditData(data);
+        const summary = data.summary || {};
+        const corrections = data.corrections || [];
         toast({
           title: autoFix ? 'Audit Complete with Auto-Fixes' : 'Audit Complete',
-          description: `${res.summary.total_products} products scanned · ${res.summary.total_issues} issues found${res.corrections.length ? ' · ' + res.corrections.length + ' auto-corrections applied' : ''}`,
+          description: `${summary.total_products ?? 0} products scanned · ${summary.total_issues ?? 0} issues found${corrections.length ? ' · ' + corrections.length + ' auto-corrections applied' : ''}`,
         });
       } else {
         toast({ title: 'Audit Failed', description: data.error || 'Unknown error', variant: 'destructive' });

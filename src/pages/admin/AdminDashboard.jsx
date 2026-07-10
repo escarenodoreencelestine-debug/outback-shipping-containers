@@ -28,6 +28,8 @@ export default function AdminDashboard() {
         pendingOrders: orders.filter(o => o.status === 'pending').length,
       });
       setRecentOrders(orders.slice(0, 5));
+    }).catch((err) => {
+      console.error('Admin dashboard failed to load stats:', err);
     }).finally(() => setLoading(false));
   }, []);
 
