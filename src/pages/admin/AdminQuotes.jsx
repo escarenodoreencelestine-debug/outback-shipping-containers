@@ -1,65 +1,50 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Download, Mail, Loader2, Plus, Trash2, Building2, ExternalLink, Image as ImageIcon } from 'lucide-react';
+import { FileText, Download, Mail, Loader2, Building2, Sparkles, ChevronRight, ChevronLeft, History, Copy, Eye, Plus, AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
 import { triggerFileDownload } from '@/utils/fileDownload';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import QuoteProductSearch from '@/components/admin/QuoteProductSearch';
+import QuoteStepper from '@/components/admin/QuoteStepper';
+import ConversationUpload from '@/components/admin/ConversationUpload';
+import QuoteReview from '@/components/admin/QuoteReview';
+import { ANALYSIS_SCHEMA, buildAnalysisPrompt } from '@/utils/quoteAnalysis';
 
-const BRAND_LABELS = {
-  outback: 'Outback Shipping Containers',
-  leaselane: 'Lease Lane Containers',
-};
-
-const BRAND_BADGE = {
-  outback: 'bg-outback-red',
-  leaselane: 'bg-[#E20B13]',
-};
-
+const BRAND_LABELS = { outback: 'Outback Shipping Containers', leaselane: 'Lease Lane Containers' };
+const BRAND_BADGE = { outback: 'bg-outback-red', leaselane: 'bg-[#E20B13]' };
 const DEFAULT_CLIENT = { name: '', email: '', phone: '', address: '' };
-const DEFAULT_ITEM = { name: '', description: '', qty: 1, unit_price: 0, specifications: [], included_items: [], key_benefits: [], not_included: [], image: '', product_link: '' };
 const DEFAULT_DELIVERY = { method: 'Flatbed Truck (Standard Tilt-Bed Freight)', handling_days: '1-3 Business Days', transit_days: '3-7 Business Days', estimated_arrival: '4-10 Business Days' };
+const EMPTY_MODS = { additions: [], changes: [], unconfirmed: [], conflicts: [], alreadyIncluded: [] };
 
-function mapProductToItem(product) {
+function buildSpecs(product) {
   const specs = [];
   if (product.sku) specs.push(['SKU', product.sku]);
   if (product.condition) specs.push(['Condition', product.condition]);
   if (product.size) specs.push(['Size', product.size]);
   if (product.category) specs.push(['Category', product.category]);
-  if (product.container_id) specs.push(['Container ID', product.container_id]);
-  if (product.weight) specs.push(['Weight', product.weight]);
   if (product.warranty) specs.push(['Warranty', product.warranty]);
-  if (product.specifications && typeof product.specifications === 'object') {
-    Object.entries(product.specifications).forEach(([k, v]) => { if (v != null) specs.push([k, String(v)]); });
-  }
-  if (product.dimensions && typeof product.dimensions === 'object') {
-    Object.entries(product.dimensions).forEach(([k, v]) => { if (v != null) specs.push([k.charAt(0).toUpperCase() + k.slice(1), String(v)]); });
-  }
-  const productUrl = typeof window !== 'undefined' ? `${window.location.origin}/product/${product.id}` : `/product/${product.id}`;
-  specs.push(['Product Link', productUrl]);
-  return {
-    name: product.name || '',
-    description: product.short_description || product.description || '',
-    qty: 1,
-    unit_price: product.sale_price || product.price || 0,
-    specifications: specs,
-    included_items: product.features || [],
-    key_benefits: product.applications || [],
-    not_included: ['Site-specific preparations (level foundation, utility connections)', 'Offloading equipment (crane or specialized lifting service if required)'],
-    image: product.images?.[0] || '',
-    product_link: productUrl,
-    delivery_estimate: product.delivery_estimate || '',
-  };
+  if (product.specifications) Object.entries(product.specifications).forEach(([k, v]) => { if (v != null) specs.push([k, String(v)]); });
+  if (product.dimensions) Object.entries(product.dimensions).forEach(([k, v]) => { if (v != null) specs.push([k.charAt(0).toUpperCase() + k.slice(1), String(v)]); });
+  const url = typeof window !== 'undefined' ? `${window.location.origin}/product/${product.id}` : `/product/${product.id}`;
+  specs.push(['Product Link', url]);
+  return specs;
 }
 
 export default function AdminQuotes() {
   const { toast } = useToast();
+  const [step, setStep] = useState(1);
   const [brandKey, setBrandKey] = useState('outback');
   const [profiles, setProfiles] = useState({});
   const [profilesLoading, setProfilesLoading] = useState(true);
+  const [product, setProduct] = useState(null);
+  const [conversationFiles, setConversationFiles] = useState([]);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysis, setAnalysis] = useState(null);
   const [client, setClient] = useState(DEFAULT_CLIENT);
-  const [items, setItems] = useState([{ ...DEFAULT_ITEM }]);
+  const [modifications, setModifications] = useState(EMPTY_MODS);
+  const [unitPrice, setUnitPrice] = useState(0);
+  const [qty, setQty] = useState(1);
   const [shippingCost, setShippingCost] = useState(0);
   const [discount, setDiscount] = useState(0);
   const [tax, setTax] = useState(0);
@@ -67,8 +52,10 @@ export default function AdminQuotes() {
   const [paymentTerms, setPaymentTerms] = useState('');
   const [delivery, setDelivery] = useState(DEFAULT_DELIVERY);
   const [notes, setNotes] = useState('');
+  const [internalNotes, setInternalNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
+  const [quoteRecords, setQuoteRecords] = useState([]);
 
   useEffect(() => {
     base44.entities.CompanyProfile.list()
@@ -81,9 +68,14 @@ export default function AdminQuotes() {
       })
       .catch(() => {})
       .finally(() => setProfilesLoading(false));
+    loadQuoteRecords();
   }, []);
 
-  const currentProfile = profiles[brandKey];
+  const loadQuoteRecords = () => {
+    base44.entities.QuoteRecord.list('-created_date', 8)
+      .then(setQuoteRecords)
+      .catch(() => {});
+  };
 
   const handleBrandChange = (key) => {
     setBrandKey(key);
@@ -91,226 +83,331 @@ export default function AdminQuotes() {
     if (p) setPaymentTerms(p.payment_terms || '');
   };
 
-  const subtotal = items.reduce((s, i) => s + (Number(i.unit_price) || 0) * (Number(i.qty) || 1), 0);
-  const total = subtotal + (Number(shippingCost) || 0) - (Number(discount) || 0) + (Number(tax) || 0);
-
-  const updateItem = (idx, field, value) => setItems(prev => prev.map((it, i) => i === idx ? { ...it, [field]: value } : it));
-
-  const handleProductSelect = (idx, product) => {
-    if (!product) { updateItem(idx, 'image', ''); updateItem(idx, 'product_link', ''); return; }
-    const mapped = mapProductToItem(product);
-    setItems(prev => prev.map((it, i) => i === idx ? { ...it, ...mapped } : it));
-    if (mapped.delivery_estimate) setDelivery(prev => ({ ...prev, estimated_arrival: mapped.delivery_estimate }));
-    toast({ title: 'Product auto-filled', description: `${product.name} details imported.` });
+  const handleProductSelect = (p) => {
+    setProduct(p);
+    if (p) {
+      setUnitPrice(p.sale_price || p.price || 0);
+      setQty(1);
+      if (p.delivery_estimate) setDelivery(prev => ({ ...prev, estimated_arrival: p.delivery_estimate }));
+    }
   };
 
-  const updateSpec = (itemIdx, specIdx, field, value) => {
-    setItems(prev => prev.map((it, i) => {
-      if (i !== itemIdx) return it;
-      const specs = [...(it.specifications || [])];
-      specs[specIdx] = [field === 0 ? value : specs[specIdx]?.[0] || '', field === 1 ? value : specs[specIdx]?.[1] || ''];
-      return { ...it, specifications: specs };
-    }));
+  const analyzeConversation = async (skipUpload = false) => {
+    if (!product) { toast({ title: 'Select a product first', variant: 'destructive' }); return; }
+    if (!skipUpload && conversationFiles.length === 0) {
+      toast({ title: 'Upload conversation files', description: 'Or click "Skip — Enter Manually"', variant: 'destructive' });
+      return;
+    }
+    setAnalyzing(true);
+    try {
+      let result = null;
+      if (!skipUpload) {
+        const signedUrls = [];
+        for (const file of conversationFiles) {
+          const res = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: file.uri });
+          signedUrls.push(res.signed_url);
+        }
+        const profile = profiles[brandKey] || {};
+        const llmRes = await base44.integrations.Core.InvokeLLM({
+          prompt: buildAnalysisPrompt(product, profile),
+          file_urls: signedUrls,
+          response_json_schema: ANALYSIS_SCHEMA,
+          model: 'claude_sonnet_4_6',
+        });
+        result = llmRes;
+        setAnalysis(result);
+        // Auto-fill client info
+        const ci = result.client_info || {};
+        setClient({
+          name: ci.name || '',
+          email: ci.email || '',
+          phone: ci.phone || '',
+          address: [ci.address, ci.zip_code].filter(Boolean).join(' '),
+        });
+        // Auto-fill modifications
+        const comp = result.comparison || {};
+        setModifications({
+          additions: (comp.requested_additions || []).map(m => ({ feature: m.feature || '', cost: m.estimated_cost || 0, notes: m.notes || '' })),
+          changes: (comp.requested_changes || []).map(m => ({ feature: m.feature || '', change_from: m.change_from || '', change_to: m.change_to || '', cost: m.estimated_cost || 0, notes: m.notes || '' })),
+          unconfirmed: comp.unconfirmed || [],
+          conflicts: comp.conflicts || [],
+          alreadyIncluded: comp.already_included || [],
+        });
+        // Auto-fill notes & delivery
+        if (result.special_instructions) setNotes(result.special_instructions);
+        if (result.delivery_requirements) setDelivery(prev => ({ ...prev, method: result.delivery_requirements }));
+        if (result.product_request?.quantity) {
+          const q = parseInt(result.product_request.quantity);
+          if (!isNaN(q) && q > 0) setQty(q);
+        }
+        if (result.deadline) setInternalNotes('Client deadline: ' + result.deadline);
+      }
+      setStep(4);
+      toast({ title: skipUpload ? 'Manual mode' : 'Analysis complete', description: skipUpload ? 'Enter details manually' : 'Review extracted information below' });
+    } catch (e) {
+      toast({ title: 'Analysis failed', description: e.message, variant: 'destructive' });
+    }
+    setAnalyzing(false);
   };
 
-  const updateListField = (itemIdx, field, value) => setItems(prev => prev.map((it, i) => i === itemIdx ? { ...it, [field]: value.split('\n').filter(Boolean) } : it));
-  const addItem = () => setItems(prev => [...prev, { ...DEFAULT_ITEM }]);
-  const removeItem = (idx) => setItems(prev => prev.filter((_, i) => i !== idx));
-  const addSpec = (idx) => setItems(prev => prev.map((it, i) => i === idx ? { ...it, specifications: [...(it.specifications || []), ['', '']] } : it));
-  const removeSpec = (itemIdx, specIdx) => setItems(prev => prev.map((it, i) => i === itemIdx ? { ...it, specifications: (it.specifications || []).filter((_, s) => s !== specIdx) } : it));
-
-  const buildPayload = (sendEmail) => {
-    const profile = profiles[brandKey] || {};
-    return {
-      company: { ...profile, name: profile.company_name, brand_key: brandKey },
-      client, items,
-      shipping_cost: Number(shippingCost) || 0,
-      discount: Number(discount) || 0,
-      tax: Number(tax) || 0,
-      total,
-      validity_days: Number(validityDays) || 30,
-      payment_terms: paymentTerms,
-      delivery, notes,
-      send_email: sendEmail,
-    };
+  const buildItems = () => {
+    const items = [{
+      name: product.name,
+      description: product.short_description || product.description || '',
+      qty: Number(qty) || 1,
+      unit_price: Number(unitPrice) || 0,
+      specifications: buildSpecs(product),
+      included_items: [...(product.features || []), ...(modifications.alreadyIncluded || [])],
+      key_benefits: product.applications || [],
+      not_included: ['Site-specific preparations (level foundation, utility connections)', 'Offloading equipment if required'],
+      image: product.images?.[0] || '',
+      product_link: `${window.location.origin}/product/${product.id}`,
+    }];
+    (modifications.additions || []).filter(m => (Number(m.cost) || 0) > 0).forEach(m => {
+      items.push({ name: `Addition: ${m.feature}`, description: m.notes || '', qty: 1, unit_price: Number(m.cost) || 0 });
+    });
+    (modifications.changes || []).filter(m => (Number(m.cost) || 0) > 0).forEach(m => {
+      items.push({ name: `Change: ${m.feature}`, description: `${m.change_from || 'standard'} → ${m.change_to || 'custom'}`, qty: 1, unit_price: Number(m.cost) || 0 });
+    });
+    return items;
   };
 
   const generateQuote = async (sendEmail) => {
-    if (!client.name || !client.email) { toast({ title: 'Missing client info', description: 'Client name and email are required.', variant: 'destructive' }); return; }
-    if (!items[0]?.name) { toast({ title: 'Missing item', description: 'At least one item with a name is required.', variant: 'destructive' }); return; }
+    if (!client.name || !client.email) { toast({ title: 'Missing client info', description: 'Name and email required', variant: 'destructive' }); return; }
     setLoading(true);
     try {
-      const res = await base44.functions.invoke('generateQuote', buildPayload(sendEmail));
+      const items = buildItems();
+      const profile = profiles[brandKey] || {};
+      const modCosts = [...(modifications.additions || []), ...(modifications.changes || [])].reduce((s, m) => s + (Number(m.cost) || 0), 0);
+      const subtotal = (Number(unitPrice) || 0) * (Number(qty) || 1) + modCosts;
+      const total = subtotal + (Number(shippingCost) || 0) - (Number(discount) || 0) + (Number(tax) || 0);
+      const payload = {
+        company: { ...profile, name: profile.company_name, brand_key: brandKey },
+        client, items,
+        shipping_cost: Number(shippingCost) || 0,
+        discount: Number(discount) || 0,
+        tax: Number(tax) || 0,
+        total,
+        validity_days: Number(validityDays) || 30,
+        payment_terms: paymentTerms,
+        delivery, notes,
+        send_email: sendEmail,
+      };
+      const res = await base44.functions.invoke('generateQuote', payload);
       const data = res.data || res;
       if (data.error) throw new Error(data.error);
       setResult(data);
-      toast({ title: sendEmail ? 'Quote generated & emailed' : 'Quote generated', description: `#${data.quote_number} · $${data.total.toLocaleString()}${sendEmail ? ` → ${client.email}` : ''}` });
+      // Save to QuoteRecord
+      await base44.entities.QuoteRecord.create({
+        quote_number: data.quote_number,
+        brand_key: brandKey,
+        company_name: profile.company_name,
+        status: sendEmail ? 'sent' : 'generated',
+        client_name: client.name,
+        client_email: client.email,
+        client_phone: client.phone,
+        client_address: client.address,
+        product_id: product?.id,
+        product_name: product?.name,
+        product_snapshot: product,
+        items,
+        conversation_files: conversationFiles.map(f => f.uri),
+        ai_analysis: analysis,
+        shipping_cost: Number(shippingCost) || 0,
+        discount: Number(discount) || 0,
+        tax: Number(tax) || 0,
+        total: data.total,
+        validity_days: Number(validityDays) || 30,
+        payment_terms: paymentTerms,
+        delivery,
+        notes,
+        internal_notes: internalNotes,
+        pdf_url: data.file_url,
+        sent_date: sendEmail ? new Date().toISOString() : null,
+      });
+      loadQuoteRecords();
+      setStep(5);
+      toast({ title: sendEmail ? 'Quote generated & emailed' : 'Quote generated', description: `#${data.quote_number} · $${data.total.toLocaleString()}` });
     } catch (e) {
-      toast({ title: 'Error', description: e.message || 'Could not generate quote.', variant: 'destructive' });
+      toast({ title: 'Error', description: e.message, variant: 'destructive' });
     }
     setLoading(false);
   };
 
+  const copyLink = () => {
+    if (result?.file_url) {
+      navigator.clipboard.writeText(result.file_url);
+      toast({ title: 'Link copied to clipboard' });
+    }
+  };
+
+  const resetQuote = () => {
+    setStep(1); setProduct(null); setConversationFiles([]); setAnalysis(null);
+    setClient(DEFAULT_CLIENT); setModifications(EMPTY_MODS); setUnitPrice(0); setQty(1);
+    setShippingCost(0); setDiscount(0); setTax(0); setNotes(''); setInternalNotes('');
+    setResult(null); setDelivery(DEFAULT_DELIVERY);
+  };
+
+  const currentProfile = profiles[brandKey];
   const inputCls = 'w-full h-10 px-3 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none bg-white';
-  const labelCls = 'block text-[11px] font-heading font-bold uppercase tracking-wider text-outback-charcoal/60 mb-1';
-  const cardCls = 'bg-white border-2 border-outback-charcoal/10 p-5 space-y-4';
 
   return (
     <div className="space-y-6">
-      <AdminPageHeader title="Quote Generator" subtitle="Search products to auto-fill details, adjust pricing, and email branded quotes directly to clients." icon={FileText} />
+      <AdminPageHeader title="Quote Generator" subtitle="AI-assisted workflow — upload client conversations, auto-extract requirements, and generate professional branded quotes." icon={FileText} />
+      <QuoteStepper current={step} onStepClick={setStep} />
 
-      {/* Brand Selector */}
-      <div className="bg-white border-2 border-outback-charcoal/10 p-5">
-        <label className={labelCls}>Select Company / Brand</label>
-        <div className="grid grid-cols-2 gap-3">
-          {Object.entries(BRAND_LABELS).map(([key, label]) => {
-            const isActive = brandKey === key;
-            return (
-              <button key={key} onClick={() => handleBrandChange(key)} className={`flex items-center gap-3 p-4 border-2 transition-all ${isActive ? 'border-outback-red bg-outback-concrete' : 'border-outback-charcoal/10 hover:border-outback-charcoal/30'}`}>
-                <div className={`w-12 h-12 ${BRAND_BADGE[key]} text-white font-heading font-black text-base flex items-center justify-center shrink-0`}>
-                  {profiles[key]?.logo_text || (key === 'outback' ? 'OC' : 'LL')}
-                </div>
-                <div className="text-left">
-                  <div className={`font-heading font-black text-sm uppercase ${isActive ? 'text-outback-red' : 'text-outback-charcoal'}`}>{label}</div>
-                  <div className="text-xs text-muted-foreground">{profiles[key]?.company_name || 'Loading...'}</div>
-                </div>
-                {isActive && <div className="ml-auto w-5 h-5 bg-outback-red text-white rounded-full flex items-center justify-center text-xs shrink-0">&#10003;</div>}
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-3 text-xs text-muted-foreground">Company details auto-fill from the <Link to="/admin/company-profiles" className="text-outback-red font-medium hover:underline">Company Profiles</Link> page.</p>
-      </div>
-
-      {/* Company Info Summary */}
-      {currentProfile && (
-        <div className="bg-white border-2 border-outback-charcoal/10 p-5">
-          <div className="flex items-center gap-2 border-b-2 border-outback-charcoal/10 pb-3 mb-4">
-            <Building2 className="w-4 h-4 text-outback-red" />
-            <h3 className="font-heading font-black text-base uppercase text-outback-charcoal">{currentProfile.company_name}</h3>
+      {/* Step 1: Company */}
+      {step === 1 && (
+        <div className="space-y-4">
+          <div className="bg-white border-2 border-outback-charcoal/10 p-5">
+            <h3 className="font-heading font-black text-base uppercase text-outback-charcoal mb-4">Step 1 — Select Company</h3>
+            <div className="grid grid-cols-2 gap-3">
+              {Object.entries(BRAND_LABELS).map(([key, label]) => {
+                const isActive = brandKey === key;
+                return (
+                  <button key={key} onClick={() => handleBrandChange(key)} className={`flex items-center gap-3 p-4 border-2 transition-all ${isActive ? 'border-outback-red bg-outback-concrete' : 'border-outback-charcoal/10 hover:border-outback-charcoal/30'}`}>
+                    <div className={`w-12 h-12 ${BRAND_BADGE[key]} text-white font-heading font-black text-base flex items-center justify-center shrink-0`}>
+                      {profiles[key]?.logo_text || (key === 'outback' ? 'OC' : 'LL')}
+                    </div>
+                    <div className="text-left">
+                      <div className={`font-heading font-black text-sm uppercase ${isActive ? 'text-outback-red' : 'text-outback-charcoal'}`}>{label}</div>
+                      <div className="text-xs text-muted-foreground">{profiles[key]?.company_name || 'Loading...'}</div>
+                    </div>
+                    {isActive && <div className="ml-auto w-5 h-5 bg-outback-red text-white rounded-full flex items-center justify-center text-xs shrink-0">&#10003;</div>}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">Company details auto-fill from <Link to="/admin/company-profiles" className="text-outback-red font-medium hover:underline">Company Profiles</Link>.</p>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-            <div><div className="text-[10px] font-bold uppercase text-muted-foreground">Phone</div><div className="text-outback-charcoal">{currentProfile.phone || '—'}</div></div>
-            <div><div className="text-[10px] font-bold uppercase text-muted-foreground">Email</div><div className="text-outback-charcoal truncate">{currentProfile.email || '—'}</div></div>
-            <div><div className="text-[10px] font-bold uppercase text-muted-foreground">Address</div><div className="text-outback-charcoal">{currentProfile.address || '—'}</div></div>
-            <div><div className="text-[10px] font-bold uppercase text-muted-foreground">Website</div><div className="text-outback-charcoal">{currentProfile.website || '—'}</div></div>
-            {currentProfile.founder_name && <div><div className="text-[10px] font-bold uppercase text-muted-foreground">Representative</div><div className="text-outback-charcoal">{currentProfile.founder_name}, {currentProfile.founder_title}</div></div>}
-            {currentProfile.duns && <div><div className="text-[10px] font-bold uppercase text-muted-foreground">D-U-N-S</div><div className="text-outback-charcoal">{currentProfile.duns}</div></div>}
-            {currentProfile.ein && <div><div className="text-[10px] font-bold uppercase text-muted-foreground">EIN</div><div className="text-outback-charcoal">{currentProfile.ein}</div></div>}
+          <div className="flex justify-end">
+            <button onClick={() => setStep(2)} className="h-10 px-6 bg-outback-charcoal hover:bg-outback-red text-white font-heading font-bold uppercase text-xs tracking-wider flex items-center gap-2 transition-colors">Next <ChevronRight className="w-4 h-4" /></button>
           </div>
         </div>
       )}
 
-      {/* Result banner */}
-      {result && (
-        <div className="bg-white border-2 border-outback-red p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-          <div className="flex-1">
-            <div className="font-heading font-bold text-sm uppercase text-outback-charcoal">Quote Ready — {result.quote_number}</div>
-            <div className="text-sm text-muted-foreground mt-1">Total: <span className="font-bold text-outback-red">${result.total.toLocaleString()}</span>{result.emailed && <span className="text-green-600 font-medium ml-3">&#10003; Emailed to {client.email}</span>}</div>
-          </div>
-          <button onClick={() => triggerFileDownload(result.file_url, `Quote-${result.quote_number}.pdf`)} className="h-10 px-5 bg-outback-charcoal hover:bg-outback-red text-white font-heading font-bold uppercase text-[11px] tracking-wider flex items-center gap-2 transition-colors"><Download className="w-4 h-4" /> Download PDF</button>
-        </div>
-      )}
-
-      {/* Client + Delivery / Pricing + Terms */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className={cardCls}>
-          <h3 className="font-heading font-black text-base uppercase text-outback-charcoal border-b-2 border-outback-charcoal/10 pb-3">Client Details</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2"><label className={labelCls}>Client Name *</label><input className={inputCls} value={client.name} onChange={e => setClient({ ...client, name: e.target.value })} /></div>
-            <div><label className={labelCls}>Email *</label><input className={inputCls} type="email" value={client.email} onChange={e => setClient({ ...client, email: e.target.value })} /></div>
-            <div><label className={labelCls}>Phone</label><input className={inputCls} value={client.phone} onChange={e => setClient({ ...client, phone: e.target.value })} /></div>
-            <div className="col-span-2"><label className={labelCls}>Delivery Address</label><input className={inputCls} value={client.address} onChange={e => setClient({ ...client, address: e.target.value })} /></div>
-          </div>
-          <h3 className="font-heading font-black text-base uppercase text-outback-charcoal border-b-2 border-outback-charcoal/10 pb-3 pt-4">Delivery</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2"><label className={labelCls}>Delivery Method</label><input className={inputCls} value={delivery.method} onChange={e => setDelivery({ ...delivery, method: e.target.value })} /></div>
-            <div><label className={labelCls}>Handling Days</label><input className={inputCls} value={delivery.handling_days} onChange={e => setDelivery({ ...delivery, handling_days: e.target.value })} /></div>
-            <div><label className={labelCls}>Transit Time</label><input className={inputCls} value={delivery.transit_days} onChange={e => setDelivery({ ...delivery, transit_days: e.target.value })} /></div>
-            <div className="col-span-2"><label className={labelCls}>Estimated Arrival</label><input className={inputCls} value={delivery.estimated_arrival} onChange={e => setDelivery({ ...delivery, estimated_arrival: e.target.value })} /></div>
-          </div>
-        </div>
-        <div className={cardCls}>
-          <h3 className="font-heading font-black text-base uppercase text-outback-charcoal border-b-2 border-outback-charcoal/10 pb-3">Pricing</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className={labelCls}>Shipping Cost ($)</label><input type="number" min="0" step="0.01" className={inputCls} value={shippingCost} onChange={e => setShippingCost(e.target.value)} /></div>
-            <div><label className={labelCls}>Discount ($)</label><input type="number" min="0" step="0.01" className={inputCls} value={discount} onChange={e => setDiscount(e.target.value)} /></div>
-            <div><label className={labelCls}>Tax ($)</label><input type="number" min="0" step="0.01" className={inputCls} value={tax} onChange={e => setTax(e.target.value)} /></div>
-            <div><label className={labelCls}>Quote Validity (Days)</label><input type="number" min="1" className={inputCls} value={validityDays} onChange={e => setValidityDays(e.target.value)} /></div>
-          </div>
-          <div className="bg-outback-concrete p-4 mt-3 flex items-center justify-between">
-            <span className="font-heading font-bold text-sm uppercase text-outback-charcoal">Total</span>
-            <span className="font-heading font-black text-xl text-outback-red">${total.toLocaleString()}</span>
-          </div>
-          <h3 className="font-heading font-black text-base uppercase text-outback-charcoal border-b-2 border-outback-charcoal/10 pb-3 pt-4">Payment Terms &amp; Notes</h3>
-          <div><label className={labelCls}>Payment Terms</label><textarea className="w-full px-3 py-2 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none bg-white min-h-[80px]" value={paymentTerms} onChange={e => setPaymentTerms(e.target.value)} /></div>
-          <div><label className={labelCls}>Additional Notes</label><textarea className="w-full px-3 py-2 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none bg-white min-h-[60px]" placeholder="Any extra notes for the client" value={notes} onChange={e => setNotes(e.target.value)} /></div>
-        </div>
-      </div>
-
-      {/* Quoted Items */}
-      <div className="bg-white border-2 border-outback-charcoal/10 p-5 space-y-6">
-        <div className="flex items-center justify-between border-b-2 border-outback-charcoal/10 pb-3">
-          <h3 className="font-heading font-black text-base uppercase text-outback-charcoal">Quoted Items</h3>
-          <button onClick={addItem} className="h-9 px-4 bg-outback-charcoal hover:bg-outback-red text-white font-heading font-bold uppercase text-[10px] tracking-wider flex items-center gap-1.5 transition-colors"><Plus className="w-3.5 h-3.5" /> Add Item</button>
-        </div>
-        {items.map((item, idx) => (
-          <div key={idx} className="border-2 border-outback-charcoal/10 p-4 space-y-3 relative">
-            <div className="flex items-center justify-between">
-              <span className="font-heading font-bold text-xs uppercase text-outback-red">Item {idx + 1}</span>
-              {items.length > 1 && <button onClick={() => removeItem(idx)} className="text-muted-foreground hover:text-outback-red"><Trash2 className="w-4 h-4" /></button>}
-            </div>
-            <div>
-              <label className={labelCls}>Smart Product Search</label>
-              <QuoteProductSearch onSelect={(p) => handleProductSelect(idx, p)} />
-            </div>
-            {item.image && (
-              <div className="flex items-center gap-3 bg-outback-concrete p-3">
-                <img src={item.image} alt="" className="w-16 h-16 object-cover" />
-                <div className="text-xs text-muted-foreground">
-                  <ImageIcon className="w-3 h-3 inline mr-1" /> Product image imported from catalog
-                  {item.product_link && <a href={item.product_link} target="_blank" rel="noopener noreferrer" className="ml-2 text-outback-red hover:underline inline-flex items-center gap-1">View on site <ExternalLink className="w-3 h-3" /></a>}
+      {/* Step 2: Product */}
+      {step === 2 && (
+        <div className="space-y-4">
+          <div className="bg-white border-2 border-outback-charcoal/10 p-5">
+            <h3 className="font-heading font-black text-base uppercase text-outback-charcoal mb-4">Step 2 — Select Product</h3>
+            <QuoteProductSearch onSelect={handleProductSelect} />
+            {product && (
+              <div className="mt-4 flex gap-4 bg-outback-concrete p-4">
+                {product.images?.[0] && <img src={product.images[0]} alt="" className="w-20 h-20 object-cover shrink-0" />}
+                <div className="flex-1 min-w-0">
+                  <div className="font-heading font-bold text-sm text-outback-charcoal">{product.name}</div>
+                  <div className="text-xs text-muted-foreground mt-1">{product.sku && `SKU: ${product.sku} · `}{product.category}{product.size && ` · ${product.size}`}{product.condition && ` · ${product.condition}`}</div>
+                  <div className="text-sm font-bold text-outback-red mt-1">${(product.sale_price || product.price || 0).toLocaleString()}</div>
                 </div>
               </div>
             )}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="md:col-span-3"><label className={labelCls}>Product Name</label><input className={inputCls} value={item.name} onChange={e => updateItem(idx, 'name', e.target.value)} /></div>
-              <div className="md:col-span-3"><label className={labelCls}>Description</label><textarea className="w-full px-3 py-2 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none bg-white min-h-[60px]" value={item.description} onChange={e => updateItem(idx, 'description', e.target.value)} /></div>
-              <div><label className={labelCls}>Quantity</label><input type="number" min="1" className={inputCls} value={item.qty} onChange={e => updateItem(idx, 'qty', e.target.value)} /></div>
-              <div><label className={labelCls}>Final Agreed Price ($)</label><input type="number" min="0" step="0.01" className={inputCls} value={item.unit_price} onChange={e => updateItem(idx, 'unit_price', e.target.value)} /></div>
-              <div><label className={labelCls}>Line Total</label><div className="h-10 px-3 flex items-center font-bold text-outback-red text-sm border border-outback-charcoal/15 bg-outback-concrete">${((Number(item.unit_price) || 0) * (Number(item.qty) || 1)).toLocaleString()}</div></div>
-            </div>
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className={labelCls + ' mb-0'}>Specifications (Category → Details)</label>
-                <button onClick={() => addSpec(idx)} className="text-[10px] font-heading font-bold uppercase text-outback-red hover:underline flex items-center gap-1"><Plus className="w-3 h-3" /> Add</button>
-              </div>
-              {(item.specifications || []).map((spec, sIdx) => (
-                <div key={sIdx} className="flex gap-2 mb-2">
-                  <input className={inputCls + ' flex-1'} placeholder="Category" value={spec?.[0] || ''} onChange={e => updateSpec(idx, sIdx, 0, e.target.value)} />
-                  <input className={inputCls + ' flex-[2]'} placeholder="Details" value={spec?.[1] || ''} onChange={e => updateSpec(idx, sIdx, 1, e.target.value)} />
-                  <button onClick={() => removeSpec(idx, sIdx)} className="px-2 text-muted-foreground hover:text-outback-red"><Trash2 className="w-4 h-4" /></button>
-                </div>
-              ))}
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div><label className={labelCls}>What's Included (one per line)</label><textarea className="w-full px-3 py-2 border border-outback-charcoal/15 rounded-none text-xs focus:border-outback-red focus:outline-none bg-white min-h-[80px]" value={(item.included_items || []).join('\n')} onChange={e => updateListField(idx, 'included_items', e.target.value)} /></div>
-              <div><label className={labelCls}>Key Benefits (one per line)</label><textarea className="w-full px-3 py-2 border border-outback-charcoal/15 rounded-none text-xs focus:border-outback-red focus:outline-none bg-white min-h-[80px]" value={(item.key_benefits || []).join('\n')} onChange={e => updateListField(idx, 'key_benefits', e.target.value)} /></div>
-              <div><label className={labelCls}>Not Included (one per line)</label><textarea className="w-full px-3 py-2 border border-outback-charcoal/15 rounded-none text-xs focus:border-outback-red focus:outline-none bg-white min-h-[80px]" value={(item.not_included || []).join('\n')} onChange={e => updateListField(idx, 'not_included', e.target.value)} /></div>
+          </div>
+          <div className="flex justify-between">
+            <button onClick={() => setStep(1)} className="h-10 px-6 bg-white border-2 border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal font-heading font-bold uppercase text-xs tracking-wider flex items-center gap-2 transition-colors"><ChevronLeft className="w-4 h-4" /> Back</button>
+            <button onClick={() => product && setStep(3)} disabled={!product} className="h-10 px-6 bg-outback-charcoal hover:bg-outback-red disabled:opacity-40 text-white font-heading font-bold uppercase text-xs tracking-wider flex items-center gap-2 transition-colors">Next <ChevronRight className="w-4 h-4" /></button>
+          </div>
+        </div>
+      )}
+
+      {/* Step 3: Upload */}
+      {step === 3 && (
+        <div className="space-y-4">
+          <div className="bg-white border-2 border-outback-charcoal/10 p-5">
+            <h3 className="font-heading font-black text-base uppercase text-outback-charcoal mb-1">Step 3 — Upload Client Conversation</h3>
+            <p className="text-xs text-muted-foreground mb-4">Upload screenshots of texts, WhatsApp, emails, or PDFs. AI will extract client requirements and compare with product specs.</p>
+            <ConversationUpload files={conversationFiles} onFilesChange={setConversationFiles} />
+          </div>
+          <div className="flex flex-col sm:flex-row justify-between gap-3">
+            <button onClick={() => setStep(2)} className="h-10 px-6 bg-white border-2 border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal font-heading font-bold uppercase text-xs tracking-wider flex items-center gap-2 transition-colors"><ChevronLeft className="w-4 h-4" /> Back</button>
+            <div className="flex gap-3">
+              <button onClick={() => analyzeConversation(true)} disabled={analyzing} className="h-10 px-5 bg-white border-2 border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal font-heading font-bold uppercase text-xs tracking-wider transition-colors">Skip — Enter Manually</button>
+              <button onClick={() => analyzeConversation(false)} disabled={analyzing || conversationFiles.length === 0} className="h-10 px-6 bg-outback-red hover:bg-red-700 disabled:opacity-40 text-white font-heading font-bold uppercase text-xs tracking-wider flex items-center gap-2 transition-colors">
+                {analyzing ? <><Loader2 className="w-4 h-4 animate-spin" /> Analyzing...</> : <><Sparkles className="w-4 h-4" /> Analyze &amp; Prepare</>}
+              </button>
             </div>
           </div>
-        ))}
-      </div>
+        </div>
+      )}
 
-      {/* Action Buttons */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <button onClick={() => generateQuote(false)} disabled={loading || profilesLoading} className="flex-1 h-12 bg-outback-charcoal hover:bg-outback-red disabled:opacity-40 text-white font-heading font-bold uppercase text-sm tracking-wider flex items-center justify-center gap-2 transition-colors">
-          {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <FileText className="w-5 h-5" />} Generate PDF Quote
-        </button>
-        <button onClick={() => generateQuote(true)} disabled={loading || profilesLoading} className="flex-1 h-12 bg-outback-red hover:bg-red-700 disabled:opacity-40 text-white font-heading font-bold uppercase text-sm tracking-wider flex items-center justify-center gap-2 transition-colors">
-          {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Mail className="w-5 h-5" />} Generate &amp; Email to Client
-        </button>
-      </div>
+      {/* Step 4: Review */}
+      {step === 4 && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-heading font-black text-base uppercase text-outback-charcoal">Step 4 — Review &amp; Edit</h3>
+            <button onClick={() => setStep(3)} className="h-9 px-4 bg-white border-2 border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal font-heading font-bold uppercase text-[10px] tracking-wider flex items-center gap-2 transition-colors"><ChevronLeft className="w-3.5 h-3.5" /> Back</button>
+          </div>
+          <QuoteReview
+            analysis={analysis} product={product}
+            client={client} setClient={setClient}
+            modifications={modifications} setModifications={setModifications}
+            unitPrice={unitPrice} setUnitPrice={setUnitPrice}
+            qty={qty} setQty={setQty}
+            shippingCost={shippingCost} setShippingCost={setShippingCost}
+            discount={discount} setDiscount={setDiscount}
+            tax={tax} setTax={setTax}
+            delivery={delivery} setDelivery={setDelivery}
+            notes={notes} setNotes={setNotes}
+            internalNotes={internalNotes} setInternalNotes={setInternalNotes}
+            paymentTerms={paymentTerms} setPaymentTerms={setPaymentTerms}
+            validityDays={validityDays} setValidityDays={setValidityDays}
+            onGenerate={() => generateQuote(false)}
+            onGenerateEmail={() => generateQuote(true)}
+            loading={loading}
+          />
+        </div>
+      )}
+
+      {/* Step 5: Complete */}
+      {step === 5 && result && (
+        <div className="space-y-4">
+          <div className="bg-white border-2 border-outback-red p-6">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 bg-green-100 flex items-center justify-center"><span className="text-green-600 text-xl">&#10003;</span></div>
+              <div>
+                <h3 className="font-heading font-black text-lg uppercase text-outback-charcoal">Quote Ready</h3>
+                <p className="text-sm text-muted-foreground">#{result.quote_number} · Total: <span className="font-bold text-outback-red">${result.total.toLocaleString()}</span>{result.emailed && <span className="text-green-600 font-medium ml-2">· Emailed to {client.email}</span>}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <button onClick={() => triggerFileDownload(result.file_url, `Quote-${result.quote_number}.pdf`)} className="h-11 bg-outback-charcoal hover:bg-outback-red text-white font-heading font-bold uppercase text-[10px] tracking-wider flex items-center justify-center gap-2 transition-colors"><Download className="w-4 h-4" /> Download PDF</button>
+              <button onClick={() => window.open(result.file_url, '_blank')} className="h-11 bg-white border-2 border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal font-heading font-bold uppercase text-[10px] tracking-wider flex items-center justify-center gap-2 transition-colors"><Eye className="w-4 h-4" /> Preview</button>
+              <button onClick={copyLink} className="h-11 bg-white border-2 border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal font-heading font-bold uppercase text-[10px] tracking-wider flex items-center justify-center gap-2 transition-colors"><Copy className="w-4 h-4" /> Copy Link</button>
+              {!result.emailed && (
+                <button onClick={() => generateQuote(true)} disabled={loading} className="h-11 bg-outback-red hover:bg-red-700 disabled:opacity-40 text-white font-heading font-bold uppercase text-[10px] tracking-wider flex items-center justify-center gap-2 transition-colors">
+                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />} Email to Client
+                </button>
+              )}
+            </div>
+          </div>
+          <button onClick={resetQuote} className="w-full h-11 bg-white border-2 border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal font-heading font-bold uppercase text-xs tracking-wider flex items-center justify-center gap-2 transition-colors"><Plus className="w-4 h-4" /> New Quote</button>
+        </div>
+      )}
+
+      {/* Quote History */}
+      {quoteRecords.length > 0 && (
+        <div className="bg-white border-2 border-outback-charcoal/10 p-5">
+          <div className="flex items-center gap-2 mb-4">
+            <History className="w-4 h-4 text-outback-red" />
+            <h3 className="font-heading font-black text-sm uppercase text-outback-charcoal">Recent Quotes</h3>
+          </div>
+          <div className="space-y-2">
+            {quoteRecords.map(r => (
+              <div key={r.id} className="flex items-center gap-3 p-3 bg-outback-concrete hover:bg-white border border-outback-charcoal/5 transition-colors">
+                <div className={`w-8 h-8 ${BRAND_BADGE[r.brand_key] || 'bg-outback-red'} text-white font-heading font-bold text-[10px] flex items-center justify-center shrink-0`}>
+                  {r.brand_key === 'leaselane' ? 'LL' : 'OC'}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium text-outback-charcoal truncate">{r.client_name} — {r.product_name || 'Product'}</div>
+                  <div className="text-xs text-muted-foreground">{r.quote_number} · ${r.total?.toLocaleString() || '0'} · {new Date(r.created_date).toLocaleDateString()}</div>
+                </div>
+                <span className={`text-[10px] font-heading font-bold uppercase px-2 py-1 ${r.status === 'sent' ? 'bg-green-100 text-green-700' : r.status === 'generated' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700'}`}>{r.status}</span>
+                {r.pdf_url && <button onClick={() => window.open(r.pdf_url, '_blank')} className="text-outback-red hover:underline text-xs font-bold"><Eye className="w-4 h-4" /></button>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

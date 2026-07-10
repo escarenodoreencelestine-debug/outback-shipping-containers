@@ -1,0 +1,114 @@
+{
+  "name": "QuoteRecord",
+  "type": "object",
+  "properties": {
+    "quote_number": {
+      "type": "string"
+    },
+    "brand_key": {
+      "type": "string",
+      "enum": [
+        "outback",
+        "leaselane"
+      ]
+    },
+    "company_name": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "analyzed",
+        "generated",
+        "sent",
+        "expired"
+      ],
+      "default": "draft"
+    },
+    "client_name": {
+      "type": "string"
+    },
+    "client_email": {
+      "type": "string"
+    },
+    "client_phone": {
+      "type": "string"
+    },
+    "client_address": {
+      "type": "string"
+    },
+    "product_id": {
+      "type": "string"
+    },
+    "product_name": {
+      "type": "string"
+    },
+    "product_snapshot": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "conversation_files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Private file URIs \u2014 admin only, never exposed to clients"
+    },
+    "ai_analysis": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "shipping_cost": {
+      "type": "number",
+      "default": 0
+    },
+    "discount": {
+      "type": "number",
+      "default": 0
+    },
+    "tax": {
+      "type": "number",
+      "default": 0
+    },
+    "total": {
+      "type": "number"
+    },
+    "validity_days": {
+      "type": "number",
+      "default": 30
+    },
+    "payment_terms": {
+      "type": "string"
+    },
+    "delivery": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "notes": {
+      "type": "string"
+    },
+    "internal_notes": {
+      "type": "string"
+    },
+    "pdf_url": {
+      "type": "string"
+    },
+    "created_by_name": {
+      "type": "string"
+    },
+    "sent_date": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "brand_key"
+  ]
+}

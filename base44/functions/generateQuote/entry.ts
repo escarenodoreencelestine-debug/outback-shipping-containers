@@ -8,6 +8,21 @@ const MUTED = [108, 117, 125];
 const WHITE = [255, 255, 255];
 const GREEN = [26, 122, 26];
 
+async function loadImageData(url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const ab = await blob.arrayBuffer();
+    const bytes = new Uint8Array(ab);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    const base64 = btoa(binary);
+    const isPng = (blob.type || '').includes('png');
+    return { data: 'data:' + (isPng ? 'image/png' : 'image/jpeg') + ';base64,' + base64, format: isPng ? 'PNG' : 'JPEG' };
+  } catch { return null; }
+}
+
 function header(doc, company, quoteNum) {
   doc.setFillColor(...CHARCOAL); doc.rect(0, 0, 210, 36, 'F');
   doc.setFillColor(...RED); doc.rect(0, 0, 210, 4, 'F');
@@ -90,7 +105,7 @@ function paragraph(doc, y, text, pager) {
   return y + 2;
 }
 
-function buildQuotePDF(data) {
+async function buildQuotePDF(data) {
   const company = data.company || {};
   const client = data.client || {};
   const items = data.items || [];
@@ -159,16 +174,20 @@ function buildQuotePDF(data) {
     const qty = item.qty || 1;
     const unitPrice = item.unit_price || 0;
     const lineTotal = unitPrice * qty;
-    const nameLines = doc.splitTextToSize(item.name || 'Item', 115);
-    const blockHeight = 10 + nameLines.length * 4.5;
+    const hasImage = item._imageData;
+    const nameX = hasImage ? 40 : 18;
+    const nameW = hasImage ? 93 : 115;
+    const nameLines = doc.splitTextToSize(item.name || 'Item', nameW);
+    const blockHeight = Math.max(hasImage ? 26 : 0, 10 + nameLines.length * 4.5);
     y = pager.ensure(y, blockHeight);
     if (idx % 2 === 1) { doc.setFillColor(...LIGHT_GRAY); doc.rect(14, y - 4, 182, blockHeight, 'F'); }
+    if (hasImage) { try { doc.addImage(item._imageData.data, item._imageData.format, 14, y - 3, 22, 22); } catch {} }
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
-    doc.text((idx + 1) + '. ' + item.name, 18, y + 1);
+    doc.text((idx + 1) + '. ' + item.name, nameX, y + 1);
     if (item.description) {
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...MUTED);
-      const dl = doc.splitTextToSize(item.description, 115);
-      dl.forEach((line, i) => { doc.text(line, 18, y + 6 + i * 4); });
+      const dl = doc.splitTextToSize(item.description, nameW);
+      dl.forEach((line, i) => { doc.text(line, nameX, y + 6 + i * 4); });
     }
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
     doc.text(String(qty), 140, y + 1, { align: 'center' });
@@ -388,7 +407,10 @@ Deno.serve(async (req) => {
     const subtotal = data.items.reduce((s, i) => s + (i.unit_price || 0) * (i.qty || 1), 0);
     const total = data.total || (subtotal + (data.shipping_cost || 0) - (data.discount || 0) + (data.tax || 0));
 
-    const doc = buildQuotePDF({ ...data, quote_number: quoteNum });
+    for (const item of (data.items || [])) {
+      if (item.image) { item._imageData = await loadImageData(item.image); }
+    }
+    const doc = await buildQuotePDF({ ...data, quote_number: quoteNum });
     const pdfBytes = doc.output('arraybuffer');
     const file = new File([new Uint8Array(pdfBytes)], 'Quote-' + quoteNum + '.pdf', { type: 'application/pdf' });
     const upRes = await base44.asServiceRole.integrations.Core.UploadFile({ file });

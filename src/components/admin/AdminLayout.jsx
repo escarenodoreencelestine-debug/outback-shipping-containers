@@ -33,7 +33,7 @@ export default function AdminLayout() {
   return (
     <div className="min-h-screen bg-outback-concrete flex">
       {/* Sidebar */}
-      <aside className={`fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-outback-charcoal text-white transition-transform ${open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+      <aside className={`fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-outback-charcoal text-white flex flex-col transition-transform ${open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         <div className="p-5 border-b border-white/10">
           <Link to="/" className="flex items-center gap-3">
             <div className="w-10 h-10 bg-outback-red rounded-sm flex items-center justify-center">
@@ -45,7 +45,7 @@ export default function AdminLayout() {
             </div>
           </Link>
         </div>
-        <nav className="p-3 space-y-1 overflow-y-auto" style={{ maxHeight: 'calc(100vh - 140px)' }}>
+        <nav className="p-3 space-y-1 overflow-y-auto flex-1 min-h-0">
           {NAV.map(item => (
             <Link
               key={item.path}
@@ -57,7 +57,7 @@ export default function AdminLayout() {
             </Link>
           ))}
         </nav>
-        <div className="absolute bottom-0 left-0 right-0 p-3 border-t border-white/10 space-y-1">
+        <div className="p-3 border-t border-white/10 space-y-1 shrink-0">
           <Link to="/" className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-white/60 hover:text-white hover:bg-white/5 transition-colors">
             <ArrowLeft className="w-4 h-4" /> Back to Site
           </Link>
@@ -81,7 +81,7 @@ export default function AdminLayout() {
           <div className="w-9" />
         </div>
 
-        <div className="p-4 md:p-8">
+        <div className="p-4 md:p-8 pb-24 md:pb-16">
           <Outlet />
         </div>
       </div>
