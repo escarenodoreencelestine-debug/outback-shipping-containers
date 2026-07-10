@@ -10,17 +10,19 @@ const FIELDS = [
   { key: 'account_name', label: 'Account Name', placeholder: 'e.g. Outback Shipping Containers LLC' },
   { key: 'account_number', label: 'Account Number', placeholder: 'e.g. 9876543210' },
   { key: 'routing_number', label: 'Routing Number (Wire)', placeholder: 'e.g. 026009593' },
+  { key: 'ach_routing_number', label: 'ACH Routing Number', placeholder: 'e.g. 021000021' },
   { key: 'notification_email', label: 'Payment Confirmation Email', placeholder: 'e.g. payments@outbackshippingcontainers.com' },
 ];
 
 export default function AdminPaymentSettings() {
+  const [brandKey, setBrandKey] = useState('outback');
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
-    getPaymentSettings().then(setForm);
-  }, []);
+    getPaymentSettings(brandKey).then(setForm);
+  }, [brandKey]);
 
   const update = (k, v) => setForm(prev => ({ ...prev, [k]: v }));
 
@@ -28,10 +30,12 @@ export default function AdminPaymentSettings() {
     setSaving(true);
     try {
       const payload = {
+        brand_key: brandKey,
         bank_name: form.bank_name,
         account_name: form.account_name,
         account_number: form.account_number,
         routing_number: form.routing_number,
+        ach_routing_number: form.ach_routing_number,
         payment_window_hours: 72,
         notification_email: form.notification_email,
       };
@@ -56,6 +60,20 @@ export default function AdminPaymentSettings() {
   return (
     <div>
       <AdminPageHeader title="Payment Settings" subtitle="Bank details used on checkout, order confirmation & emails" />
+
+      <div className="bg-white rounded-xl border-2 border-outback-charcoal/10 p-4 mb-4">
+        <div className="grid grid-cols-2 gap-3">
+          {Object.entries({ outback: 'Outback Shipping Containers', leaselane: 'Lease Lane Containers' }).map(([key, label]) => (
+            <button key={key} onClick={() => { setBrandKey(key); clearPaymentSettingsCache(); }} className={`flex items-center gap-3 p-3 border-2 transition-all ${brandKey === key ? 'border-outback-red bg-outback-concrete' : 'border-outback-charcoal/10 hover:border-outback-charcoal/30'}`}>
+              <div className={`w-10 h-10 ${key === 'outback' ? 'bg-outback-red' : 'bg-[#E20B13]'} text-white font-heading font-black text-sm flex items-center justify-center shrink-0`}>{key === 'outback' ? 'OC' : 'LL'}</div>
+              <div className="text-left">
+                <div className={`font-heading font-bold text-xs uppercase ${brandKey === key ? 'text-outback-red' : 'text-outback-charcoal'}`}>{label}</div>
+              </div>
+              {brandKey === key && <div className="ml-auto w-5 h-5 bg-outback-red text-white rounded-full flex items-center justify-center text-xs shrink-0">&#10003;</div>}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="max-w-xl bg-white rounded-xl border-2 border-outback-charcoal/10 p-6">
         <div className="flex items-center gap-2 mb-5">

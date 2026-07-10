@@ -2,6 +2,14 @@
   "name": "PaymentSetting",
   "type": "object",
   "properties": {
+    "brand_key": {
+      "type": "string",
+      "enum": [
+        "outback",
+        "leaselane"
+      ],
+      "description": "Which brand these payment settings belong to"
+    },
     "bank_name": {
       "type": "string"
     },

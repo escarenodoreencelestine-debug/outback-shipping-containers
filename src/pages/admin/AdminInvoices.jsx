@@ -49,10 +49,13 @@ export default function AdminInvoices() {
       .then(setOrders)
       .catch(() => {})
       .finally(() => setLoading(false));
-    base44.entities.PaymentSetting.list()
-      .then(list => { if (list[0]) setPaySettings(list[0]); })
-      .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    base44.entities.PaymentSetting.filter({ brand_key: brandKey })
+      .then(list => { setPaySettings(list[0] || { brand_key: brandKey, bank_name: '', account_name: '', account_number: '', routing_number: '', ach_routing_number: '', payment_window_hours: 72, notification_email: '' }); })
+      .catch(() => { setPaySettings({ brand_key: brandKey, bank_name: '', account_name: '', account_number: '', routing_number: '', ach_routing_number: '', payment_window_hours: 72, notification_email: '' }); });
+  }, [brandKey]);
 
   const savePaySettings = async () => {
     if (!paySettings) return;
@@ -64,15 +67,19 @@ export default function AdminInvoices() {
           account_name: paySettings.account_name,
           account_number: paySettings.account_number,
           routing_number: paySettings.routing_number,
+          ach_routing_number: paySettings.ach_routing_number,
           payment_window_hours: Number(paySettings.payment_window_hours) || 72,
           notification_email: paySettings.notification_email,
+          brand_key: brandKey,
         });
       } else {
         const created = await base44.entities.PaymentSetting.create({
+          brand_key: brandKey,
           bank_name: paySettings.bank_name,
           account_name: paySettings.account_name,
           account_number: paySettings.account_number,
           routing_number: paySettings.routing_number,
+          ach_routing_number: paySettings.ach_routing_number,
           payment_window_hours: Number(paySettings.payment_window_hours) || 72,
           notification_email: paySettings.notification_email,
         });
@@ -287,6 +294,7 @@ export default function AdminInvoices() {
             {payField('account_name', 'Account Name')}
             {payField('account_number', 'Account Number')}
             {payField('routing_number', 'Routing Number (Wire)')}
+            {payField('ach_routing_number', 'ACH Routing Number')}
             <div>
               <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">Payment Window (Hours)</label>
               <input

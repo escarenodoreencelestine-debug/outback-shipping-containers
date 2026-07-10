@@ -1,12 +1,56 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { jsPDF } from 'npm:jspdf@4.2.1';
 
-const CHARCOAL = [21, 21, 21];
-const RED = [193, 18, 31];
+const LEASE_LANE_LOGO_URL = 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/7030c76dc_lease-lane-containers-favicon-512.png';
+
+async function loadImageData(url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const ab = await blob.arrayBuffer();
+    const bytes = new Uint8Array(ab);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    const base64 = btoa(binary);
+    const isPng = (blob.type || '').includes('png') || (url || '').includes('.png');
+    return { data: 'data:' + (isPng ? 'image/png' : 'image/jpeg') + ';base64,' + base64, format: isPng ? 'PNG' : 'JPEG' };
+  } catch { return null; }
+}
+
+function getBrandColors(brandKey) {
+  if (brandKey === 'leaselane') {
+    return { CHARCOAL: [30, 30, 30], RED: [226, 11, 19], YELLOW: [255, 213, 0] };
+  }
+  return { CHARCOAL: [21, 21, 21], RED: [193, 18, 31], YELLOW: [255, 213, 0] };
+}
+
+let CHARCOAL = [21, 21, 21];
+let RED = [193, 18, 31];
+let YELLOW = [255, 213, 0];
+let BRAND_KEY = 'outback';
+let COMPANY = {};
+
 const CONCRETE = [244, 244, 244];
 const MUTED = [120, 120, 120];
 const GREEN = [0, 110, 0];
-const YELLOW = [255, 213, 0];
+
+function drawOutbackBadge(doc, x, y, w, h) {
+  doc.setFillColor(...RED); doc.rect(x, y, w, h, 'F');
+  const inset = Math.max(0.8, w * 0.09);
+  doc.setDrawColor(...YELLOW); doc.setLineWidth(0.3);
+  doc.rect(x + inset, y + inset, w - 2 * inset, h - 2 * inset);
+  doc.setFillColor(...YELLOW); doc.rect(x, y + h - Math.max(0.5, h * 0.06), w, Math.max(0.5, h * 0.06), 'F');
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(w * 0.8);
+  doc.text('OC', x + w / 2, y + h * 0.65, { align: 'center' });
+}
+
+function drawBadge(doc, x, y, w, h) {
+  if (COMPANY && COMPANY._logoData) {
+    try { doc.addImage(COMPANY._logoData.data, COMPANY._logoData.format, x, y, w, h); return; } catch {}
+  }
+  drawOutbackBadge(doc, x, y, w, h);
+}
 
 function getProductKind(p) {
   const text = [p.name, p.category, p.container_type, ...((p.features) || [])].join(' ').toLowerCase();
@@ -83,15 +127,20 @@ function addWatermark(doc, text) {
 }
 
 function header(doc, title, ref) {
+  const isLL = BRAND_KEY === 'leaselane';
   addWatermark(doc, 'CONTROLLED DOCUMENT');
   doc.setFillColor(...CHARCOAL); doc.rect(0, 0, 210, 32, 'F');
   doc.setFillColor(...RED); doc.rect(0, 0, 210, 4, 'F');
   doc.setFillColor(...YELLOW); doc.rect(0, 4, 80, 1.5, 'F');
-  doc.setFillColor(...RED); doc.rect(14, 10, 12, 12, 'F');
-  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
-  doc.text('OC', 20, 18, { align: 'center' });
-  doc.setFontSize(13); doc.text('OUTBACK', 30, 16);
-  doc.setFontSize(6.5); doc.setTextColor(...YELLOW); doc.text('SHIPPING CONTAINERS', 30, 21);
+  drawBadge(doc, 14, 10, 12, 12);
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
+  if (isLL) {
+    doc.text('LEASE LANE', 30, 16);
+    doc.setFontSize(6.5); doc.setTextColor(...YELLOW); doc.text('CONTAINERS LLC', 30, 21);
+  } else {
+    doc.text('OUTBACK', 30, 16);
+    doc.setFontSize(6.5); doc.setTextColor(...YELLOW); doc.text('SHIPPING CONTAINERS', 30, 21);
+  }
   doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
   doc.text(title, 196, 16, { align: 'right' });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(180, 180, 180);
@@ -99,21 +148,24 @@ function header(doc, title, ref) {
 }
 
 function footer(doc, page, title, ref) {
+  const isLL = BRAND_KEY === 'leaselane';
+  const companyName = (COMPANY.company_name || (isLL ? 'Lease Lane Containers LLC' : 'Outback Shipping Containers LLC')).toUpperCase();
+  const dwgPrefix = isLL ? 'LLC' : 'OSC';
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-  const dwgNo = 'OSC-' + (title || 'DOC').replace(/[^A-Za-z0-9]/g, '').slice(0, 12).toUpperCase() + '-' + ref;
+  const dwgNo = dwgPrefix + '-' + (title || 'DOC').replace(/[^A-Za-z0-9]/g, '').slice(0, 12).toUpperCase() + '-' + ref;
   doc.setDrawColor(...CHARCOAL); doc.setLineWidth(0.3); doc.rect(14, 277, 182, 15);
   doc.setLineWidth(0.15);
   doc.line(14, 282, 196, 282); doc.line(14, 287, 196, 287);
   doc.line(80, 277, 80, 292); doc.line(140, 277, 140, 292);
   doc.setFont('helvetica', 'bold'); doc.setFontSize(6); doc.setTextColor(...CHARCOAL);
-  doc.text('OUTBACK SHIPPING CONTAINERS LLC', 16, 280.5);
+  doc.text(companyName, 16, 280.5);
   doc.text(title, 82, 280.5);
   doc.text('DWG NO: ' + dwgNo, 142, 280.5);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(...MUTED);
-  doc.text('Houston, TX, USA', 16, 285.5);
+  doc.text(COMPANY.address || (isLL ? 'Raleigh, NC, USA' : 'Houston, TX, USA'), 16, 285.5);
   doc.text('Ref: ' + ref, 82, 285.5);
   doc.text('REV: 1.0  |  ' + today, 142, 285.5);
-  doc.text('outbackshippingcontainers.com', 16, 290.5);
+  doc.text(COMPANY.website || (isLL ? 'leaselanecontainers.com' : 'outbackshippingcontainers.com'), 16, 290.5);
   doc.setFont('helvetica', 'bold'); doc.setTextColor(...RED);
   doc.text('CONTROLLED DOCUMENT', 82, 290.5);
   doc.setFont('helvetica', 'normal'); doc.setTextColor(...MUTED);
@@ -143,7 +195,7 @@ function verifiedStamp(doc, x, y) {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...RED);
   doc.text('VERIFIED', x + 21, y + 7.5, { align: 'center' });
   doc.setFontSize(5.5); doc.setTextColor(...MUTED);
-  doc.text('OUTBACK QA', x + 21, y + 12, { align: 'center' });
+  doc.text(BRAND_KEY === 'leaselane' ? 'LLC QA' : 'OUTBACK QA', x + 21, y + 12, { align: 'center' });
 }
 
 function hashStr(s) {
@@ -213,8 +265,10 @@ function signatureBlock(doc, pager, y, inspector, dateStr) {
   doc.setDrawColor(...CHARCOAL); doc.setLineWidth(0.2);
   doc.line(14, y, 196, y);
   y += 6;
+  const isLL = BRAND_KEY === 'leaselane';
+  const companyName = (COMPANY.company_name || (isLL ? 'Lease Lane Containers LLC' : 'Outback Shipping Containers LLC')).toUpperCase();
   doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
-  doc.text('OUTBACK SHIPPING CONTAINERS', 14, y);
+  doc.text(companyName, 14, y);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...MUTED);
   doc.text('Certified Inspection Team', 14, y + 4.5);
   drawSignature(doc, 14, y + 11, 52);
@@ -338,7 +392,7 @@ async function genSpecSheet(p) {
   y = keyValue(doc, y, 'Estimated Delivery', p.delivery_estimate || '5-10 business days');
   y = keyValue(doc, y, 'Delivery Methods', 'Tilt-bed or Flatbed truck');
   y = keyValue(doc, y, 'Service Area', 'Nationwide - all 50 states');
-  y = keyValue(doc, y, 'Taxes', 'Sales tax paid by Outback Shipping Containers');
+  y = keyValue(doc, y, 'Taxes', 'Sales tax paid by ' + (COMPANY.company_name || 'Outback Shipping Containers'));
   footer(doc, pager.page(), title, ref);
   return doc;
 }
@@ -362,7 +416,7 @@ async function genWarrantyDoc(p) {
   y += 3;
   y = pager.ensure(y, 16); y = sectionTitle(doc, y, 'Exclusions'); y = bulletList(doc, y, w.exclusions, pager);
   y = pager.ensure(y, 20); y = sectionTitle(doc, y, 'Claim Process');
-  y = paragraph(doc, y, 'To make a warranty claim, contact Outback Shipping Containers within 48 hours of discovering the issue. Provide your Container ID and SKU, photos of the defect, and a description of the conditions. Claims are reviewed within 5 business days.', pager);
+  y = paragraph(doc, y, `To make a warranty claim, contact ${COMPANY.company_name || 'Outback Shipping Containers'} within 48 hours of discovering the issue. Provide your Container ID and SKU, photos of the defect, and a description of the conditions. Claims are reviewed within 5 business days.`, pager);
   footer(doc, pager.page(), title, ref);
   return doc;
 }
@@ -392,7 +446,7 @@ async function genCertificationDoc(p) {
   y += 28;
   y = await drawProductImage(doc, pager, p.images && p.images[0], y);
   y = sectionTitle(doc, y, 'Certificate Details');
-  y = keyValue(doc, y, 'Certifying Body', 'Outback Shipping Containers - QA Division');
+  y = keyValue(doc, y, 'Certifying Body', (COMPANY.company_name || 'Outback Shipping Containers') + ' - QA Division');
   y = keyValue(doc, y, 'Inspector of Record', `${inspector.name} (${inspector.id})`);
   y = keyValue(doc, y, 'Applicable Standard', 'ISO 668:2020 Series 1 Freight Containers');
   y = keyValue(doc, y, 'CSC Approval', 'Approved - International Convention for Safe Containers');
@@ -418,7 +472,7 @@ async function genCertificationDoc(p) {
   });
   y += 2;
   y = pager.ensure(y, 24); y = sectionTitle(doc, y, 'Statement of Certification');
-  y = paragraph(doc, y, `This is to certify that the freight container identified by Container ID ${ref} and SKU ${p.sku || 'N/A'} has been inspected, tested, and certified by Outback Shipping Containers in accordance with the International Convention for Safe Containers (CSC), ISO 668:2020, and IICL-5 criteria. The unit is structurally sound, wind & watertight, and compliant with U.S. DOT and ISPM-15 requirements for interstate transport. This certificate is issued at the time of purchase and accompanies delivery.`, pager);
+  y = paragraph(doc, y, `This is to certify that the freight container identified by Container ID ${ref} and SKU ${p.sku || 'N/A'} has been inspected, tested, and certified by ${COMPANY.company_name || 'Outback Shipping Containers'} in accordance with the International Convention for Safe Containers (CSC), ISO 668:2020, and IICL-5 criteria. The unit is structurally sound, wind & watertight, and compliant with U.S. DOT and ISPM-15 requirements for interstate transport. This certificate is issued at the time of purchase and accompanies delivery.`, pager);
   y = signatureBlock(doc, pager, y, inspector, today);
   footer(doc, pager.page(), title, ref);
   return doc;
@@ -504,6 +558,13 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const all = body.all === true;
+    const brandKey = body.brand_key || 'outback';
+    const bc = getBrandColors(brandKey);
+    CHARCOAL = bc.CHARCOAL; RED = bc.RED; YELLOW = bc.YELLOW;
+    BRAND_KEY = brandKey;
+    const profiles = await base44.asServiceRole.entities.CompanyProfile.filter({ brand_key: brandKey });
+    COMPANY = profiles[0] || { company_name: brandKey === 'leaselane' ? 'Lease Lane Containers LLC' : 'Outback Shipping Containers LLC' };
+    if (brandKey === 'leaselane') { COMPANY._logoData = await loadImageData(LEASE_LANE_LOGO_URL); }
 
     // Resolve target products
     let targets = [];

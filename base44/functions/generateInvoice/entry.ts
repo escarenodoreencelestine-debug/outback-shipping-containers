@@ -437,7 +437,7 @@ Deno.serve(async (req) => {
     // Fetch payment settings
     let paymentSettings = null;
     try {
-      const psList = await base44.asServiceRole.entities.PaymentSetting.list();
+      const psList = await base44.asServiceRole.entities.PaymentSetting.filter({ brand_key: brandKey });
       paymentSettings = psList[0] || null;
     } catch {}
 
