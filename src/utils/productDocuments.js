@@ -579,6 +579,61 @@ async function genStampedPlans(product, specGroups) {
   engineerSeal(doc, 172, y + 2, product);
 
   footer(doc, pager.page());
+
+  // Visual engineering drawing sheets — each blueprint as a full-page diagram
+  const blueprints = getBlueprints(product);
+  let drawPage = pager.page();
+  for (let i = 0; i < blueprints.length; i++) {
+    const bp = blueprints[i];
+    doc.addPage();
+    drawPage++;
+    header(doc, 'STAMPED PERMIT-READY PLANS', refOf(product));
+
+    let py = 40;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(193, 18, 31);
+    doc.text('SHEET ' + (i + 1) + ' OF ' + blueprints.length, 14, py);
+    py += 7;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(21, 21, 21);
+    doc.text(bp.title.toUpperCase(), 14, py);
+    py += 8;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(120, 120, 120);
+    const descLines = doc.splitTextToSize(bp.desc, 182);
+    descLines.forEach(line => { doc.text(line, 14, py); py += 4; });
+    py += 3;
+
+    // Embed the SVG diagram as PNG
+    const png = await svgToPng(bp.svg);
+    if (png) {
+      const imgW = 182;
+      const imgH = imgW * (580 / 820);
+      try {
+        doc.addImage(png, 'PNG', 14, py, imgW, imgH, undefined, 'FAST');
+      } catch {
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(8);
+        doc.setTextColor(120, 120, 120);
+        doc.text('Diagram — see product page for interactive view', 18, py + 20);
+      }
+    } else {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(8);
+      doc.setTextColor(120, 120, 120);
+      doc.text('Diagram — see product page for interactive view', 18, py + 20);
+    }
+
+    // Engineer seal on each drawing sheet
+    engineerSeal(doc, 172, 25, product);
+
+    footer(doc, drawPage);
+  }
+
   save(doc, product, 'StampedPlans');
 }
 
