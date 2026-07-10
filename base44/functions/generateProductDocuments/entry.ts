@@ -592,10 +592,11 @@ Deno.serve(async (req) => {
     for (const p of targets) {
       try {
         const ref = refOf(p);
-        const specUrl = await uploadDoc(base44, await genSpecSheet(p), `OSC-SpecSheet-${ref}.pdf`);
-        const warrantyUrl = await uploadDoc(base44, await genWarrantyDoc(p), `OSC-Warranty-${ref}.pdf`);
-        const certUrl = await uploadDoc(base44, await genCertificationDoc(p), `OSC-Certification-${ref}.pdf`);
-        const inspUrl = await uploadDoc(base44, await genInspectionDoc(p), `OSC-Inspection-${ref}.pdf`);
+        const fp = brandKey === 'leaselane' ? 'LLC' : 'OSC';
+        const specUrl = await uploadDoc(base44, await genSpecSheet(p), `${fp}-SpecSheet-${ref}.pdf`);
+        const warrantyUrl = await uploadDoc(base44, await genWarrantyDoc(p), `${fp}-Warranty-${ref}.pdf`);
+        const certUrl = await uploadDoc(base44, await genCertificationDoc(p), `${fp}-Certification-${ref}.pdf`);
+        const inspUrl = await uploadDoc(base44, await genInspectionDoc(p), `${fp}-Inspection-${ref}.pdf`);
         const documents = {
           'spec-sheet': specUrl,
           'warranty': warrantyUrl,
