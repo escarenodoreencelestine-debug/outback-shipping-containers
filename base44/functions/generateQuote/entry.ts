@@ -211,7 +211,13 @@ function buildQuotePDF(data) {
 
   // Payment terms
   y = sectionTitle(doc, y, 'PAYMENT TERMS');
-  y = paragraph(doc, y, data.payment_terms || 'Payment via wire transfer / bank transfer. Full payment is required prior to production and delivery scheduling.', pager);
+  const defaultTerms = 'Payment can be made securely via wire transfer or credit card. Both payment methods are currently available through our website.\n\nIf the client accepts the quotation and wishes to proceed, we will issue an official invoice containing either a secure payment link or a direct product link. This link will redirect the client to our website, where they can conveniently complete their purchase using their preferred payment method - either credit card or wire transfer.';
+  if (data.payment_terms) {
+    y = paragraph(doc, y, data.payment_terms, pager);
+  } else {
+    const termLines = defaultTerms.split('\n\n');
+    termLines.forEach(t => { y = paragraph(doc, y, t, pager); });
+  }
   y += 2;
 
   // Delivery
