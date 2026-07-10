@@ -169,41 +169,43 @@ async function buildQuotePDF(data) {
   doc.text('TOTAL', 192, y + 1, { align: 'right' });
   y += 8;
 
-  // Line items - simplified like Bill of Sale
+  // Line items
   items.forEach((item, idx) => {
-    const qty = item.qty || 1;
-    const unitPrice = item.unit_price || 0;
+    const qty = Number(item.qty) || 1;
+    const unitPrice = Number(item.unit_price) || 0;
     const lineTotal = unitPrice * qty;
     const hasImage = item._imageData;
     const nameX = hasImage ? 40 : 18;
     const nameW = hasImage ? 93 : 115;
-    const nameLines = doc.splitTextToSize(item.name || 'Item', nameW);
-    const blockHeight = Math.max(hasImage ? 26 : 0, 10 + nameLines.length * 4.5);
+    const fullName = (idx + 1) + '. ' + (item.name || 'Item');
+    const nameLines = doc.splitTextToSize(fullName, nameW);
+    const descLines = item.description ? doc.splitTextToSize(String(item.description), nameW) : [];
+    const blockHeight = Math.max(hasImage ? 26 : 0, 6 + nameLines.length * 4.5 + descLines.length * 4 + 2);
     y = pager.ensure(y, blockHeight);
     if (idx % 2 === 1) { doc.setFillColor(...LIGHT_GRAY); doc.rect(14, y - 4, 182, blockHeight, 'F'); }
     if (hasImage) { try { doc.addImage(item._imageData.data, item._imageData.format, 14, y - 3, 22, 22); } catch {} }
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
-    doc.text((idx + 1) + '. ' + item.name, nameX, y + 1);
-    if (item.description) {
+    nameLines.forEach((line, i) => { doc.text(line, nameX, y + 1 + i * 4.5); });
+    if (descLines.length) {
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...MUTED);
-      const dl = doc.splitTextToSize(item.description, nameW);
-      dl.forEach((line, i) => { doc.text(line, nameX, y + 6 + i * 4); });
+      descLines.forEach((line, i) => { doc.text(line, nameX, y + 1 + nameLines.length * 4.5 + 2 + i * 4); });
     }
+    const priceY = y + 1;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
-    doc.text(String(qty), 140, y + 1, { align: 'center' });
-    doc.text('$' + unitPrice.toLocaleString(), 165, y + 1, { align: 'right' });
+    doc.text(String(qty), 140, priceY, { align: 'center' });
+    doc.text('$' + unitPrice.toLocaleString(), 165, priceY, { align: 'right' });
     doc.setTextColor(...RED);
-    doc.text('$' + lineTotal.toLocaleString(), 192, y + 1, { align: 'right' });
+    doc.text('$' + lineTotal.toLocaleString(), 192, priceY, { align: 'right' });
     y += blockHeight;
   });
 
   // Totals
   y = pager.ensure(y, 10);
-  const subtotal = items.reduce((s, i) => s + (i.unit_price || 0) * (i.qty || 1), 0);
-  const shippingCost = data.shipping_cost || 0;
-  const discount = data.discount || 0;
-  const tax = data.tax || 0;
-  const total = data.total || (subtotal + shippingCost - discount + tax);
+  const subtotal = items.reduce((s, i) => s + (Number(i.unit_price) || 0) * (Number(i.qty) || 1), 0);
+  const shippingCost = Number(data.shipping_cost) || 0;
+  const discount = Number(data.discount) || 0;
+  const tax = Number(data.tax) || 0;
+  const total = Number(data.total) || (subtotal + shippingCost - discount + tax);
 
   const tx = 120;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...MUTED);
@@ -404,8 +406,8 @@ Deno.serve(async (req) => {
     const qPrefix = (company.brand_key || 'outback') === 'leaselane' ? 'LLC-Q-' : 'OSC-Q-';
     const quoteNum = data.quote_number || (qPrefix + Date.now().toString().slice(-6));
 
-    const subtotal = data.items.reduce((s, i) => s + (i.unit_price || 0) * (i.qty || 1), 0);
-    const total = data.total || (subtotal + (data.shipping_cost || 0) - (data.discount || 0) + (data.tax || 0));
+    const subtotal = data.items.reduce((s, i) => s + (Number(i.unit_price) || 0) * (Number(i.qty) || 1), 0);
+    const total = Number(data.total) || (subtotal + (Number(data.shipping_cost) || 0) - (Number(data.discount) || 0) + (Number(data.tax) || 0));
 
     for (const item of (data.items || [])) {
       if (item.image) { item._imageData = await loadImageData(item.image); }
