@@ -61,8 +61,8 @@ function footer(doc, page, company, quoteNum) {
   doc.text('Quote ' + quoteNum + '  |  Page ' + page, 196, 287, { align: 'right' });
 }
 
-function makePager(doc, company, quoteNum) {
-  let page = 1;
+function makePager(doc, company, quoteNum, startPage) {
+  let page = startPage || 1;
   return {
     page: () => page,
     ensure: (y, need) => {
@@ -120,7 +120,53 @@ function paragraph(doc, y, text, pager) {
   return y + 2;
 }
 
-async function buildQuotePDF(data) {
+function coverPage(doc, company, client, items, quoteNum, today, validUntil, aiContent, brandKey) {
+  const YELLOW = [255, 213, 0];
+  doc.setFillColor(...CHARCOAL); doc.rect(0, 0, 210, 297, 'F');
+  doc.setFillColor(...RED); doc.rect(0, 0, 210, 5, 'F');
+  doc.setFillColor(...YELLOW); doc.rect(0, 5, 210, 1.5, 'F');
+  if (company._logoData) {
+    try { doc.addImage(company._logoData.data, company._logoData.format, 14, 16, 16, 16); } catch {}
+  } else {
+    drawOutbackBadge(doc, 14, 16, 16, 16, RED);
+  }
+  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
+  doc.text((company.name || company.company_name || '').toUpperCase(), 34, 22);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(160, 160, 160);
+  doc.text(company.address || '', 34, 27);
+  doc.text((company.phone || '') + '  |  ' + (company.email || ''), 34, 31);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(42); doc.setTextColor(...WHITE);
+  doc.text('QUOTATION', 14, 70);
+  doc.setFillColor(...RED); doc.rect(14, 74, 60, 1.5, 'F');
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(16); doc.setTextColor(...YELLOW);
+  doc.text('Prepared for', 14, 88);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.setTextColor(...WHITE);
+  doc.text(client.name || 'Valued Client', 14, 96);
+  const productName = (items[0] && items[0].name) || '';
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(180, 180, 180);
+  const prodLines = doc.splitTextToSize(productName, 150);
+  prodLines.forEach((line, i) => { doc.text(line, 14, 104 + i * 5); });
+  if (aiContent && aiContent.cover_message) {
+    const msgY = 104 + prodLines.length * 5 + 8;
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(9.5); doc.setTextColor(200, 200, 200);
+    const msgLines = doc.splitTextToSize(aiContent.cover_message, 182);
+    msgLines.forEach((line, i) => { if (msgY + i * 5 < 245) doc.text(line, 14, msgY + i * 5); });
+  }
+  doc.setFillColor(...RED); doc.rect(0, 250, 210, 47, 'F');
+  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
+  doc.text('QUOTE NUMBER', 14, 262);
+  doc.text('DATE ISSUED', 80, 262);
+  doc.text('VALID UNTIL', 140, 262);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+  doc.text(quoteNum, 14, 268);
+  doc.text(today, 80, 268);
+  doc.text(validUntil, 140, 268);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(255, 220, 220);
+  doc.text((company.name || company.company_name || '') + '  |  ' + (company.website || ''), 14, 285);
+  if (company.duns) doc.text('D-U-N-S: ' + company.duns + '  |  EIN: ' + (company.ein || ''), 14, 290);
+}
+
+async function buildQuotePDF(data, aiContent) {
   const company = data.company || {};
   const client = data.client || {};
   const items = data.items || [];
@@ -135,8 +181,10 @@ async function buildQuotePDF(data) {
   const validUntil = new Date(Date.now() + validDays * 86400000).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  coverPage(doc, company, client, items, quoteNum, today, validUntil, aiContent, brandKey);
+  doc.addPage();
   header(doc, company, quoteNum);
-  const pager = makePager(doc, company, quoteNum);
+  const pager = makePager(doc, company, quoteNum, 2);
 
   let y = 44;
 
@@ -172,6 +220,13 @@ async function buildQuotePDF(data) {
   if (company.phone) doc.text(company.phone, 112, y + 14);
   if (company.email) { const el = doc.splitTextToSize(company.email, 80); doc.text(el[0], 112, y + 18); }
   y += 30;
+
+  // AI-generated product narrative
+  if (aiContent && aiContent.product_narrative) {
+    y = sectionTitle(doc, y, 'PROJECT OVERVIEW');
+    y = paragraph(doc, y, aiContent.product_narrative, pager);
+    y += 2;
+  }
 
   // Line items table header
   y = sectionTitle(doc, y, 'QUOTED ITEMS');
@@ -258,6 +313,9 @@ async function buildQuotePDF(data) {
     const termLines = defaultTerms.split('\n\n');
     termLines.forEach(t => { y = paragraph(doc, y, t, pager); });
   }
+  if (aiContent && aiContent.financing_narrative) {
+    y = paragraph(doc, y, aiContent.financing_narrative, pager);
+  }
   y += 2;
 
   // Delivery
@@ -306,9 +364,10 @@ async function buildQuotePDF(data) {
   }
 
   // Notes
-  if (data.notes) {
+  if (data.notes || (aiContent && aiContent.custom_notes)) {
     y = sectionTitle(doc, y, 'ADDITIONAL NOTES');
-    y = paragraph(doc, y, data.notes, pager);
+    if (data.notes) y = paragraph(doc, y, data.notes, pager);
+    if (aiContent && aiContent.custom_notes) y = paragraph(doc, y, aiContent.custom_notes, pager);
     y += 2;
   }
 
@@ -324,6 +383,17 @@ async function buildQuotePDF(data) {
     (company.name || 'The Company') + ' reserves the right to modify specifications due to material availability or manufacturer updates.',
   ], pager);
   y += 4;
+
+  // AI closing message
+  if (aiContent && aiContent.closing_message) {
+    y = pager.ensure(y, 14);
+    doc.setFillColor(...LIGHT_GRAY); doc.rect(14, y - 4, 182, 14, 'F');
+    doc.setFillColor(...RED); doc.rect(14, y - 4, 3, 14, 'F');
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(9.5); doc.setTextColor(...CHARCOAL);
+    const closingLines = doc.splitTextToSize(aiContent.closing_message, 172);
+    closingLines.forEach((line, i) => { y = pager.ensure(y, 5); doc.text(line, 20, y); y += 4.5; });
+    y += 4;
+  }
 
   // Acceptance block
   y = pager.ensure(y, 26);
@@ -427,7 +497,44 @@ Deno.serve(async (req) => {
     for (const item of (data.items || [])) {
       if (item.image) { item._imageData = await loadImageData(item.image); }
     }
-    const doc = await buildQuotePDF({ ...data, quote_number: quoteNum });
+
+    // Generate AI-powered document content
+    let aiContent = null;
+    try {
+      const productCtx = (data.items || []).map(i => i.name + ' ($' + (((i.unit_price || 0) * (i.qty || 1))).toLocaleString() + ')').join(', ');
+      const deliveryInfo = data.delivery || {};
+      const aiRes = await base44.asServiceRole.integrations.Core.InvokeLLM({
+        prompt: `You are the AI intelligence behind a premium container company's document generation system. Write intelligent, professional, personalized content for a customer quotation. This is NOT a template — write specific, natural content that feels personally crafted.
+
+CLIENT NAME: ${client.name}
+DELIVERY LOCATION: ${client.address || 'Not specified'}
+PRODUCTS QUOTED: ${productCtx}
+TOTAL QUOTE VALUE: $${total.toLocaleString()}
+DELIVERY: ${deliveryInfo.method || 'Free nationwide delivery'} — ${deliveryInfo.estimated_arrival || '5-10 business days'}
+COMPANY: ${company.name || company.company_name || 'Lease Lane Containers LLC'}
+
+Generate the following content. Be persuasive, professional, and natural — never robotic or repetitive. Address the client by name where appropriate.
+
+1. cover_message: A 2-3 sentence personalized introduction for the quotation cover page. Welcome the client, acknowledge their project, and set a premium tone.
+2. product_narrative: A compelling 4-5 sentence description explaining why these products are perfect for the client. Go beyond specs — sell the lifestyle, durability, and value.
+3. financing_narrative: A natural 3-4 sentence explanation of financing options. Mention flexible plans are available. Be helpful, not salesy.
+4. closing_message: A 2-3 sentence professional closing encouraging next steps without being pushy. Mention that upon acceptance, an invoice will be issued and production scheduled.
+5. custom_notes: 2-3 intelligent project notes about delivery, site preparation, or location-specific considerations.`,
+        response_json_schema: {
+          type: 'object',
+          properties: {
+            cover_message: { type: 'string' },
+            product_narrative: { type: 'string' },
+            financing_narrative: { type: 'string' },
+            closing_message: { type: 'string' },
+            custom_notes: { type: 'string' }
+          }
+        }
+      });
+      aiContent = aiRes;
+    } catch (e) {}
+
+    const doc = await buildQuotePDF({ ...data, quote_number: quoteNum }, aiContent);
     const pdfBytes = doc.output('arraybuffer');
     const file = new File([new Uint8Array(pdfBytes)], 'Quote-' + quoteNum + '.pdf', { type: 'application/pdf' });
     const upRes = await base44.asServiceRole.integrations.Core.UploadFile({ file });

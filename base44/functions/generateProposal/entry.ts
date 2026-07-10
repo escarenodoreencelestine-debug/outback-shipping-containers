@@ -118,8 +118,8 @@ function footer(doc, page, company, brandKey, proposalNum) {
   doc.setFillColor(...c.RED); doc.rect(0, 296, 210, 1, 'F');
 }
 
-function makePager(doc, company, brandKey, proposalNum) {
-  let page = 1;
+function makePager(doc, company, brandKey, proposalNum, startPage) {
+  let page = startPage || 1;
   return {
     page: () => page,
     ensure: (y, need) => {
@@ -163,17 +163,66 @@ function keyValue(doc, y, label, value, pager) {
   return y + 6;
 }
 
-function buildProposalPDF({ data, company, brandKey, proposalNumber }) {
+function coverPage(doc, company, data, brandKey, proposalNumber, today, validUntil, aiContent) {
+  const c = getBrandColors(brandKey);
+  const YELLOW = c.YELLOW;
+  const WHITE = [255, 255, 255];
+  doc.setFillColor(...c.CHARCOAL); doc.rect(0, 0, 210, 297, 'F');
+  doc.setFillColor(...c.RED); doc.rect(0, 0, 210, 5, 'F');
+  doc.setFillColor(...YELLOW); doc.rect(0, 5, 210, 1.5, 'F');
+  if (company._logoData) {
+    try { doc.addImage(company._logoData.data, company._logoData.format, 14, 16, 16, 16); } catch {}
+  } else {
+    drawOutbackBadge(doc, 14, 16, 16, 16, c.RED);
+  }
+  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
+  doc.text((company.company_name || '').toUpperCase(), 34, 22);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(160, 160, 160);
+  doc.text(company.address || '', 34, 27);
+  doc.text((company.phone || '') + '  |  ' + (company.email || ''), 34, 31);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(42); doc.setTextColor(...WHITE);
+  doc.text('PROPOSAL', 14, 70);
+  doc.setFillColor(...c.RED); doc.rect(14, 74, 50, 1.5, 'F');
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(16); doc.setTextColor(...YELLOW);
+  doc.text('Prepared for', 14, 88);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.setTextColor(...WHITE);
+  doc.text(data.client_name || 'Valued Client', 14, 96);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(180, 180, 180);
+  const prodLines = doc.splitTextToSize(data.product_name || 'Custom Container Solution', 150);
+  prodLines.forEach((line, i) => { doc.text(line, 14, 104 + i * 5); });
+  if (aiContent && aiContent.executive_summary) {
+    const msgY = 104 + prodLines.length * 5 + 8;
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(9.5); doc.setTextColor(200, 200, 200);
+    const msgLines = doc.splitTextToSize(aiContent.executive_summary, 182);
+    msgLines.slice(0, 3).forEach((line, i) => { if (msgY + i * 5 < 245) doc.text(line, 14, msgY + i * 5); });
+  }
+  doc.setFillColor(...c.RED); doc.rect(0, 250, 210, 47, 'F');
+  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
+  doc.text('PROPOSAL NUMBER', 14, 262);
+  doc.text('DATE ISSUED', 80, 262);
+  doc.text('VALID UNTIL', 140, 262);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+  doc.text(proposalNumber, 14, 268);
+  doc.text(today, 80, 268);
+  doc.text(validUntil, 140, 268);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(255, 220, 220);
+  doc.text((company.company_name || '') + '  |  ' + (company.website || ''), 14, 285);
+  if (company.duns) doc.text('D-U-N-S: ' + company.duns + '  |  EIN: ' + (company.ein || ''), 14, 290);
+}
+
+function buildProposalPDF({ data, company, brandKey, proposalNumber, aiContent }) {
   const c = getBrandColors(brandKey);
   const CHARCOAL = c.CHARCOAL;
   const RED = c.RED;
 
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  header(doc, company, brandKey, proposalNumber);
-  const pager = makePager(doc, company, brandKey, proposalNumber);
-
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const validUntil = new Date(Date.now() + 30 * 86400000).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  coverPage(doc, company, data, brandKey, proposalNumber, today, validUntil, aiContent);
+  doc.addPage();
+  header(doc, company, brandKey, proposalNumber);
+  const pager = makePager(doc, company, brandKey, proposalNumber, 2);
 
   let y = 46;
 
@@ -223,10 +272,17 @@ function buildProposalPDF({ data, company, brandKey, proposalNumber }) {
   if (company.email) doc.text(company.email, 112, y + 25);
   y += 36;
 
-  // Project Overview
-  y = sectionTitle(doc, y, 'PROJECT OVERVIEW', brandKey);
-  y = paragraph(doc, y, data.project_summary || ('This proposal outlines the specifications, features, and scope of work for the ' + (data.product_name || 'custom container solution') + ' as discussed with the client. All features listed below are included in the customized estimate.'), pager);
+  // Executive Summary (AI-powered)
+  y = sectionTitle(doc, y, 'EXECUTIVE SUMMARY', brandKey);
+  y = paragraph(doc, y, (aiContent && aiContent.executive_summary) || data.project_summary || ('This proposal outlines the specifications, features, and scope of work for the ' + (data.product_name || 'custom container solution') + ' as discussed with the client. All features listed below are included in the customized estimate.'), pager);
   y += 2;
+
+  // Model Suitability (AI-powered)
+  if (aiContent && aiContent.model_suitability) {
+    y = sectionTitle(doc, y, 'WHY THIS MODEL IS RIGHT FOR YOU', brandKey);
+    y = paragraph(doc, y, aiContent.model_suitability, pager);
+    y += 2;
+  }
 
   // Product / Project Details
   y = sectionTitle(doc, y, 'PRODUCT SPECIFICATIONS', brandKey);
@@ -266,10 +322,47 @@ function buildProposalPDF({ data, company, brandKey, proposalNumber }) {
     y += 2;
   }
 
-  // Scope of Work
-  y = sectionTitle(doc, y, 'SCOPE OF WORK', brandKey);
-  y = paragraph(doc, y, data.scope_of_work || 'The scope of work includes the fabrication, customization, and delivery of the product specified above with all listed features. The container will be manufactured to specification, inspected for quality assurance, and transported to the delivery address. Installation guidance and operational instructions will be provided upon delivery.', pager);
-  y += 2;
+  // Installation Process (AI-powered)
+  if (aiContent && aiContent.installation_process) {
+    y = sectionTitle(doc, y, 'INSTALLATION PROCESS', brandKey);
+    y = paragraph(doc, y, aiContent.installation_process, pager);
+    y += 2;
+  }
+
+  // Manufacturing Timeline (AI-powered)
+  if (aiContent && aiContent.manufacturing_timeline) {
+    y = sectionTitle(doc, y, 'MANUFACTURING TIMELINE', brandKey);
+    y = paragraph(doc, y, aiContent.manufacturing_timeline, pager);
+    y += 2;
+  }
+
+  // Engineering & Permit Documentation (AI-powered)
+  if (aiContent && aiContent.permit_and_engineering) {
+    y = sectionTitle(doc, y, 'ENGINEERING & PERMIT DOCUMENTATION', brandKey);
+    y = paragraph(doc, y, aiContent.permit_and_engineering, pager);
+    y += 2;
+  }
+
+  // Utility Planning (AI-powered)
+  if (aiContent && aiContent.utility_planning) {
+    y = sectionTitle(doc, y, 'UTILITY PLANNING', brandKey);
+    y = paragraph(doc, y, aiContent.utility_planning, pager);
+    y += 2;
+  }
+
+  // Warranty & Post-Delivery Support (AI-powered)
+  if (aiContent && aiContent.warranty_support) {
+    y = sectionTitle(doc, y, 'WARRANTY & POST-DELIVERY SUPPORT', brandKey);
+    y = paragraph(doc, y, aiContent.warranty_support, pager);
+    y += 2;
+  }
+
+  // Scope of Work (fallback when no AI)
+  if (!aiContent || !aiContent.installation_process) {
+    y = sectionTitle(doc, y, 'SCOPE OF WORK', brandKey);
+    y = paragraph(doc, y, data.scope_of_work || 'The scope of work includes the fabrication, customization, and delivery of the product specified above with all listed features. The container will be manufactured to specification, inspected for quality assurance, and transported to the delivery address. Installation guidance and operational instructions will be provided upon delivery.', pager);
+    y += 2;
+  }
 
   // Pricing Summary
   y = sectionTitle(doc, y, 'PRICING SUMMARY', brandKey);
@@ -305,6 +398,17 @@ function buildProposalPDF({ data, company, brandKey, proposalNumber }) {
     y = paragraph(doc, y, 'A detailed customized estimate has been provided as discussed. All features listed above are included in the pricing. Please refer to the attached estimate or contact us for the full pricing breakdown.', pager);
   }
   y += 2;
+
+  // Persuasive closing (AI-powered)
+  if (aiContent && aiContent.persuasive_closing) {
+    y = pager.ensure(y, 14);
+    doc.setFillColor(...LIGHT_GRAY); doc.rect(14, y - 4, 182, 14, 'F');
+    doc.setFillColor(...RED); doc.rect(14, y - 4, 3, 14, 'F');
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(9.5); doc.setTextColor(...CHARCOAL);
+    const closingLines = doc.splitTextToSize(aiContent.persuasive_closing, 172);
+    closingLines.forEach((line, i) => { y = pager.ensure(y, 5); doc.text(line, 20, y); y += 4.5; });
+    y += 4;
+  }
 
   // Next Steps
   y = sectionTitle(doc, y, 'NEXT STEPS', brandKey);
@@ -402,7 +506,51 @@ Deno.serve(async (req) => {
     const prefix = brandKey === 'leaselane' ? 'LL-PROP-' : 'OSC-PROP-';
     const proposalNumber = prefix + Date.now().toString().slice(-6);
 
-    const doc = buildProposalPDF({ data, company, brandKey, proposalNumber });
+    // Generate AI-powered document content
+    let aiContent = null;
+    try {
+      const aiRes = await base44.asServiceRole.integrations.Core.InvokeLLM({
+        prompt: `You are the AI intelligence behind a premium container company's proposal generation system. Write intelligent, persuasive, professional content for a construction/architectural proposal. This is NOT a template — write specific, personalized content.
+
+CLIENT: ${data.client_name}
+CLIENT COMPANY: ${data.client_company || 'N/A'}
+DELIVERY ADDRESS: ${data.delivery_address || 'Not specified'}
+PRODUCT: ${data.product_name || 'Container solution'}
+PRODUCT SIZE: ${data.product_size || 'N/A'}
+PRODUCT CATEGORY: ${data.product_category || 'N/A'}
+FEATURES INCLUDED: ${(data.features || []).join(', ')}
+TOTAL INVESTMENT: $${(data.total || 0).toLocaleString()}
+DELIVERY INCLUDED: ${data.delivery_included ? 'Yes' : 'Not specified'}
+COMPANY: ${company.company_name || 'Lease Lane Containers LLC'}
+
+Generate the following content for a premium construction proposal. Be persuasive, professional, and natural. Adapt your tone for a premium container home/building project. Sell the project while remaining professional.
+
+1. executive_summary: A 3-4 sentence project overview framing the proposal as a premium solution tailored to the client's needs.
+2. model_suitability: A 4-5 sentence explanation of why this specific model/product is the right choice. Reference the product name, size, and key features. Explain practical benefits.
+3. installation_process: A 4-5 sentence narrative describing the delivery and installation process. Mention tilt-bed delivery, site preparation requirements, and how the unit is placed.
+4. manufacturing_timeline: A 3-4 sentence description of the manufacturing/fabrication timeline. Mention quality control, customization, and estimated production duration.
+5. permit_and_engineering: A 3-4 sentence description of the engineering documents and permit documentation included. Mention blueprints, floor plans, structural drawings, and permit-ready packages.
+6. utility_planning: A 3-4 sentence description of utility planning considerations. Mention electrical, plumbing, and HVAC connections.
+7. warranty_support: A 3-4 sentence description of the warranty and post-delivery support. Mention the manufacturer warranty and ongoing customer support.
+8. persuasive_closing: A 3-4 sentence persuasive closing that encourages the client to proceed. Be warm, confident, and professional.`,
+        response_json_schema: {
+          type: 'object',
+          properties: {
+            executive_summary: { type: 'string' },
+            model_suitability: { type: 'string' },
+            installation_process: { type: 'string' },
+            manufacturing_timeline: { type: 'string' },
+            permit_and_engineering: { type: 'string' },
+            utility_planning: { type: 'string' },
+            warranty_support: { type: 'string' },
+            persuasive_closing: { type: 'string' }
+          }
+        }
+      });
+      aiContent = aiRes;
+    } catch (e) {}
+
+    const doc = buildProposalPDF({ data, company, brandKey, proposalNumber, aiContent });
     const pdfBytes = doc.output('arraybuffer');
     const fileName = proposalNumber + '.pdf';
     const file = new File([new Uint8Array(pdfBytes)], fileName, { type: 'application/pdf' });

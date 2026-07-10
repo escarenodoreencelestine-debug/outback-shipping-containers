@@ -123,7 +123,7 @@ function fmtAddr(addr) {
   return parts.join(', ');
 }
 
-function buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNumber }) {
+function buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNumber, aiContent }) {
   const c = getBrandColors(brandKey);
   const CHARCOAL = c.CHARCOAL;
   const RED = c.RED;
@@ -261,13 +261,16 @@ function buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNum
 
   // Payment instructions
   y = sectionTitle(doc, y, 'PAYMENT INSTRUCTIONS', brandKey);
+  if (aiContent && aiContent.payment_narrative) {
+    y = paragraph(doc, y, aiContent.payment_narrative, pager);
+  }
   if (paymentSettings && paymentSettings.bank_name) {
     y = keyValue(doc, y, 'Bank', paymentSettings.bank_name, pager);
     y = keyValue(doc, y, 'Account Name', paymentSettings.account_name, pager);
     y = keyValue(doc, y, 'Account Number', paymentSettings.account_number, pager);
     if (paymentSettings.routing_number) y = keyValue(doc, y, 'Routing Number', paymentSettings.routing_number, pager);
     y = paragraph(doc, y, 'Please include the invoice number (' + invoiceNumber + ') as a payment reference. Once payment is confirmed, a receipt and Bill of Sale will be issued.', pager);
-  } else {
+  } else if (!aiContent || !aiContent.payment_narrative) {
     y = paragraph(doc, y, 'Payment can be made via wire transfer or credit card. Please contact us for payment details. Once payment is confirmed, a receipt and Bill of Sale will be issued.', pager);
   }
   y += 2;
@@ -291,9 +294,10 @@ function buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNum
   }
 
   // Notes
-  if (order.notes) {
+  if (order.notes || (aiContent && aiContent.professional_notes)) {
     y = sectionTitle(doc, y, 'NOTES', brandKey);
-    y = paragraph(doc, y, order.notes, pager);
+    if (aiContent && aiContent.professional_notes) y = paragraph(doc, y, aiContent.professional_notes, pager);
+    if (order.notes) y = paragraph(doc, y, order.notes, pager);
     y += 2;
   }
 
@@ -305,7 +309,12 @@ function buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNum
   y = pager.ensure(y, 10);
   y += 2;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...RED);
-  doc.text('Thank you for your business!', 105, y, { align: 'center' });
+  if (aiContent && aiContent.closing_message) {
+    const closeLines = doc.splitTextToSize(aiContent.closing_message, 160);
+    closeLines.forEach((line, i) => { doc.text(line, 105, y + i * 5, { align: 'center' }); });
+  } else {
+    doc.text('Thank you for your business!', 105, y, { align: 'center' });
+  }
 
   footer(doc, pager.page(), company, invoiceNumber);
   return doc;
@@ -385,7 +394,41 @@ Deno.serve(async (req) => {
     const prefix = brandKey === 'leaselane' ? 'LLC-INV-' : 'OSC-INV-';
     const invoiceNumber = prefix + Date.now().toString().slice(-6);
 
-    const doc = buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNumber });
+    // Generate AI-powered document content
+    let aiContent = null;
+    try {
+      const dw = (paymentSettings && paymentSettings.payment_window_hours) ? paymentSettings.payment_window_hours : 72;
+      const dd = new Date(Date.now() + dw * 3600000).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+      const itemsList = (order.items || []).map(i => i.name + ' x' + (i.quantity || 1) + ' ($' + (((i.price || 0) * (i.quantity || 1))).toLocaleString() + ')').join(', ');
+      const aiRes = await base44.asServiceRole.integrations.Core.InvokeLLM({
+        prompt: `You are the AI intelligence behind a premium container company's invoice generation system. Write intelligent, professional, personalized content for a customer invoice. This is NOT a template — write specific, natural content.
+
+CUSTOMER: ${order.customer_name}
+ORDER NUMBER: ${order.order_number || order.id}
+ITEMS: ${itemsList}
+TOTAL DUE: $${(Number(order.total) || 0).toLocaleString()}
+PAYMENT DUE: Within ${dw} hours (by ${dd})
+PAYMENT METHOD: ${order.payment_method || 'Wire transfer or credit card'}
+COMPANY: ${company.company_name || 'Lease Lane Containers LLC'}
+
+Generate the following content for this invoice. Be professional, clear, and natural.
+
+1. payment_narrative: A 3-4 sentence professional payment instructions paragraph. Explain how to pay (wire transfer or credit card via website), mention the payment deadline, and reference that a receipt and Bill of Sale will follow upon confirmation. Be helpful and clear.
+2. professional_notes: A 2-3 sentence intelligent note about the order. Mention delivery timeline or next steps after payment. Be specific and professional.
+3. closing_message: A 1-2 sentence professional closing thanking the customer for their business. Be warm but not overly casual.`,
+        response_json_schema: {
+          type: 'object',
+          properties: {
+            payment_narrative: { type: 'string' },
+            professional_notes: { type: 'string' },
+            closing_message: { type: 'string' }
+          }
+        }
+      });
+      aiContent = aiRes;
+    } catch (e) {}
+
+    const doc = buildInvoicePDF({ order, company, brandKey, paymentSettings, invoiceNumber, aiContent });
     const pdfBytes = doc.output('arraybuffer');
     const fileName = invoiceNumber + '.pdf';
     const file = new File([new Uint8Array(pdfBytes)], fileName, { type: 'application/pdf' });
