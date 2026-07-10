@@ -54,13 +54,19 @@ export async function uploadDocumentSecurely(file) {
 }
 
 export async function analyzeDocument({ fileUrl, fileName, fileType, brandKey }) {
-  const res = await base44.functions.invoke('editUploadedDocument', {
-    mode: 'analyze',
-    file_url: fileUrl,
-    file_name: fileName,
-    file_type: fileType,
-    brand_key: brandKey,
-  });
+  let res;
+  try {
+    res = await base44.functions.invoke('editUploadedDocument', {
+      mode: 'analyze',
+      file_url: fileUrl,
+      file_name: fileName,
+      file_type: fileType,
+      brand_key: brandKey,
+    });
+  } catch (e) {
+    const detail = e.response?.data?.error || e.response?.data?.details || e.message || 'Unknown error';
+    throw new Error(`Document analysis failed: ${detail}`);
+  }
   const data = res.data || res;
   if (data.error) throw new Error(data.error);
   return data;
@@ -113,27 +119,39 @@ export function formatFileSize(bytes) {
 }
 
 export async function previewDocument({ fileUrl, fileName, fileType, instructions, brandKey, previousAnalysis }) {
-  const res = await base44.functions.invoke('editUploadedDocument', {
-    mode: 'preview',
-    file_url: fileUrl,
-    file_name: fileName,
-    file_type: fileType,
-    instructions,
-    brand_key: brandKey,
-    previous_analysis: previousAnalysis,
-  });
+  let res;
+  try {
+    res = await base44.functions.invoke('editUploadedDocument', {
+      mode: 'preview',
+      file_url: fileUrl,
+      file_name: fileName,
+      file_type: fileType,
+      instructions,
+      brand_key: brandKey,
+      previous_analysis: previousAnalysis,
+    });
+  } catch (e) {
+    const detail = e.response?.data?.error || e.response?.data?.details || e.message || 'Unknown error';
+    throw new Error(`Document preview failed: ${detail}`);
+  }
   const data = res.data || res;
   if (data.error) throw new Error(data.error);
   return data;
 }
 
 export async function generateCorrectedPDF({ editedData, fileName, brandKey }) {
-  const res = await base44.functions.invoke('editUploadedDocument', {
-    mode: 'generate',
-    file_name: fileName,
-    brand_key: brandKey,
-    edited_data: editedData,
-  });
+  let res;
+  try {
+    res = await base44.functions.invoke('editUploadedDocument', {
+      mode: 'generate',
+      file_name: fileName,
+      brand_key: brandKey,
+      edited_data: editedData,
+    });
+  } catch (e) {
+    const detail = e.response?.data?.error || e.response?.data?.details || e.message || 'Unknown error';
+    throw new Error(`PDF generation failed: ${detail}`);
+  }
   const data = res.data || res;
   if (data.error) throw new Error(data.error);
   return data;

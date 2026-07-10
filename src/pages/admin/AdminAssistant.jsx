@@ -238,10 +238,17 @@ export default function AdminAssistant() {
 
   const handleConfirmGenerate = async (previewData) => {
     if (!docSession) return;
+    // Fallback: if edited_data is missing, use the preview data itself (it may already BE the edited data)
+    const editedData = previewData.edited_data || previewData;
+    if (!editedData) {
+      toast({ title: 'Cannot generate PDF', description: 'No edit data found. Please try your request again.', variant: 'destructive' });
+      return;
+    }
     setLoading(true);
+    toast({ title: 'Generating corrected PDF...' });
     try {
       const result = await generateCorrectedPDF({
-        editedData: previewData.edited_data,
+        editedData,
         fileName: docSession.file.name,
         brandKey: docBrand,
       });
@@ -284,11 +291,14 @@ export default function AdminAssistant() {
       }
 
       setPendingPreview(null);
+      toast({ title: '✅ Corrected PDF ready', description: 'Download link is in the chat below.' });
     } catch (e) {
+      const errMsg = e.message || 'Unknown error';
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: `⚠️ I ran into an error generating the PDF: ${e.message}. Please try again.`,
+        content: `⚠️ I ran into an error generating the PDF: ${errMsg}. Please try again.`,
       }]);
+      toast({ title: 'PDF generation failed', description: errMsg, variant: 'destructive' });
     }
     setLoading(false);
   };
