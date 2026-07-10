@@ -1,0 +1,58 @@
+{
+  "name": "Auto-Generate Invoice & Bill of Sale on Confirmed Order",
+  "description": "When an order is marked as confirmed, automatically generates both an invoice and bill of sale PDF for admin review. No emails are sent \u2014 admin reviews and manually sends.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "Order",
+      "events": [
+        "update"
+      ]
+    },
+    "condition": "${ .trigger.data.status == \"confirmed\" and .trigger.old_data.status != \"confirmed\" }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "auto_generate_order_documents",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "generate_invoice": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "generateInvoice",
+            "args": {
+              "order_id": "${ .trigger.entity_id }",
+              "workflow_trigger": true
+            }
+          },
+          "then": "generate_bill_of_sale",
+          "x-base44": {
+            "title": "Generate Invoice",
+            "description": "Auto-generate invoice PDF"
+          }
+        }
+      },
+      {
+        "generate_bill_of_sale": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "generateBillOfSale",
+            "args": {
+              "order_id": "${ .trigger.entity_id }",
+              "workflow_trigger": true
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Generate Bill of Sale",
+            "description": "Auto-generate bill of sale PDF"
+          }
+        }
+      }
+    ]
+  }
+}

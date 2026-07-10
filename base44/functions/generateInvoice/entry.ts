@@ -415,11 +415,20 @@ function invoiceEmailHtml({ order, company, brandKey, invoiceNumber, total, down
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    if (user.role !== 'admin') return Response.json({ error: 'Forbidden - admin only' }, { status: 403 });
-
     const body = await req.json().catch(() => ({}));
+
+    // Support workflow calls (no auth — service role)
+    let createdBy = 'Admin';
+    if (body.workflow_trigger) {
+      body.send_email = false;
+      createdBy = 'Workflow Auto-Generation';
+    } else {
+      const user = await base44.auth.me();
+      if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      if (user.role !== 'admin') return Response.json({ error: 'Forbidden - admin only' }, { status: 403 });
+      createdBy = user.full_name || user.email || 'Admin';
+    }
+
     const { order_id, brand_key, send_email, client_email, payment_method, deposit_type, deposit_amount, balance_due_date } = body;
 
     if (!order_id) return Response.json({ error: 'order_id is required' }, { status: 400 });
@@ -508,8 +517,9 @@ Generate the following content for this invoice. Be professional, clear, and nat
     }
 
     // Save document record for history log
+    let genDocId = null;
     try {
-      await base44.asServiceRole.entities.GeneratedDocument.create({
+      const genDoc = await base44.asServiceRole.entities.GeneratedDocument.create({
         document_type: 'invoice',
         document_number: invoiceNumber,
         brand_key: brandKey,
@@ -524,15 +534,28 @@ Generate the following content for this invoice. Be professional, clear, and nat
         email_sent_date: emailed ? new Date().toISOString() : '',
         email_subject: emailSubject,
         email_body: emailBody,
-        created_by_name: user.full_name || user.email || 'Admin',
+        created_by_name: createdBy,
       });
+      genDocId = genDoc.id;
     } catch (e) {}
+
+    // Update the Order with invoice document info
+    if (genDocId) {
+      try {
+        await base44.asServiceRole.entities.Order.update(order_id, {
+          invoice_pdf_url: fileUrl,
+          invoice_number: invoiceNumber,
+          invoice_document_id: genDocId,
+        });
+      } catch (e) {}
+    }
 
     return Response.json({
       success: true,
       file_url: fileUrl,
       emailed,
       invoice_number: invoiceNumber,
+      invoice_document_id: genDocId,
       total,
       due_date: dueDate,
       brand: brandKey,

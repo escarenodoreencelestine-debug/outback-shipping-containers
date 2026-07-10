@@ -340,11 +340,20 @@ function billOfSaleEmailHtml({ order, customerName, downloadUrl, brandKey, compa
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    if (user.role !== 'admin') return Response.json({ error: 'Forbidden — admin only' }, { status: 403 });
-
     const body = await req.json().catch(() => ({}));
+
+    // Support workflow calls (no auth — service role)
+    let createdBy = 'Admin';
+    if (body.workflow_trigger) {
+      body.send_email = false;
+      createdBy = 'Workflow Auto-Generation';
+    } else {
+      const user = await base44.auth.me();
+      if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      if (user.role !== 'admin') return Response.json({ error: 'Forbidden — admin only' }, { status: 403 });
+      createdBy = user.full_name || user.email || 'Admin';
+    }
+
     const orderId = body.order_id;
     const sendEmail = body.send_email === true;
     const brandKey = body.brand_key || 'outback';
@@ -372,22 +381,57 @@ Deno.serve(async (req) => {
     const upRes = await base44.asServiceRole.integrations.Core.UploadFile({ file });
     const fileUrl = upRes.file_url;
 
+    // Always build email template for resend capability
+    const emailSubject = `Your Bill of Sale — Order ${order.order_number || order.id} | ${company.company_name || 'Outback Shipping Containers'}`;
+    const emailBody = billOfSaleEmailHtml({ order, customerName: order.customer_name, downloadUrl: fileUrl, brandKey, company });
+
     let emailed = false;
     if (sendEmail && order.customer_email) {
-      const emailBody = billOfSaleEmailHtml({ order, customerName: order.customer_name, downloadUrl: fileUrl, brandKey, company });
       await base44.asServiceRole.integrations.Core.SendEmail({
         to: order.customer_email,
-        subject: `Your Bill of Sale — Order ${order.order_number || order.id} | ${company.company_name || 'Outback Shipping Containers'}`,
+        subject: emailSubject,
         body: emailBody,
         from_name: company.company_name || 'Outback Shipping Containers',
       });
       emailed = true;
     }
 
+    // Save document record for history log + resend capability
+    let genDocId = null;
+    try {
+      const genDoc = await base44.asServiceRole.entities.GeneratedDocument.create({
+        document_type: 'bill_of_sale',
+        document_number: `${brandKey === 'leaselane' ? 'LLC' : 'OSC'}-BOS-${order.order_number || order.id}`,
+        brand_key: brandKey,
+        client_name: order.customer_name || '',
+        client_email: order.customer_email || '',
+        client_phone: order.customer_phone || '',
+        product_name: (order.items && order.items[0]) ? order.items[0].name : '',
+        total: Number(order.total) || 0,
+        pdf_url: fileUrl,
+        related_order_id: order.id,
+        emailed,
+        email_sent_date: emailed ? new Date().toISOString() : '',
+        email_subject: emailSubject,
+        email_body: emailBody,
+        created_by_name: createdBy,
+      });
+      genDocId = genDoc.id;
+    } catch (e) {}
+
+    // Update the Order with bill of sale document info
+    try {
+      await base44.asServiceRole.entities.Order.update(orderId, {
+        bill_of_sale_pdf_url: fileUrl,
+        bill_of_sale_document_id: genDocId,
+      });
+    } catch (e) {}
+
     return Response.json({
       success: true,
       file_url: fileUrl,
       emailed,
+      bill_of_sale_document_id: genDocId,
       order_number: order.order_number || order.id,
       brand: brandKey,
     });

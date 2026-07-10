@@ -6,7 +6,8 @@
       "type": "string",
       "enum": [
         "proposal",
-        "invoice"
+        "invoice",
+        "bill_of_sale"
       ],
       "description": "Type of generated document"
     },

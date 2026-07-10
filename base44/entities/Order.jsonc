@@ -57,6 +57,7 @@
       "enum": [
         "on_hold",
         "pending",
+        "confirmed",
         "processing",
         "shipped",
         "delivered",
@@ -91,6 +92,26 @@
     },
     "tracking_number": {
       "type": "string"
+    },
+    "invoice_pdf_url": {
+      "type": "string",
+      "description": "URL to the auto-generated invoice PDF"
+    },
+    "invoice_number": {
+      "type": "string",
+      "description": "Auto-generated invoice document number"
+    },
+    "invoice_document_id": {
+      "type": "string",
+      "description": "GeneratedDocument ID for the invoice (used for email resend)"
+    },
+    "bill_of_sale_pdf_url": {
+      "type": "string",
+      "description": "URL to the auto-generated bill of sale PDF"
+    },
+    "bill_of_sale_document_id": {
+      "type": "string",
+      "description": "GeneratedDocument ID for the bill of sale (used for email resend)"
     }
   },
   "required": [
