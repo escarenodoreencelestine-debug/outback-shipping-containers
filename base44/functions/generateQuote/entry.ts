@@ -1,6 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { jsPDF } from 'npm:jspdf@4.2.1';
 
+const LEASE_LANE_LOGO_URL = 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/7030c76dc_lease-lane-containers-favicon-512.png';
+
 let CHARCOAL = [21, 21, 21];
 let RED = [193, 18, 31];
 const LIGHT_GRAY = [248, 249, 250];
@@ -26,9 +28,13 @@ async function loadImageData(url) {
 function header(doc, company, quoteNum) {
   doc.setFillColor(...CHARCOAL); doc.rect(0, 0, 210, 36, 'F');
   doc.setFillColor(...RED); doc.rect(0, 0, 210, 4, 'F');
-  doc.setFillColor(...RED); doc.rect(14, 10, 14, 14, 'F');
-  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
-  doc.text(company.logo_text || 'LL', 21, 19, { align: 'center' });
+  if (company._logoData) {
+    try { doc.addImage(company._logoData.data, company._logoData.format, 13, 9, 18, 18); } catch {}
+  } else {
+    doc.setFillColor(...RED); doc.rect(14, 10, 14, 14, 'F');
+    doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+    doc.text(company.logo_text || 'LL', 21, 19, { align: 'center' });
+  }
   doc.setFontSize(14); doc.text(company.name || 'LEASE LANE CONTAINERS LLC', 32, 16);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(180, 180, 180);
   doc.text(company.address || '', 32, 21);
@@ -111,7 +117,7 @@ async function buildQuotePDF(data) {
   const items = data.items || [];
   const delivery = data.delivery || {};
   const brandKey = company.brand_key || 'outback';
-  if (brandKey === 'leaselane') { CHARCOAL = [30, 30, 30]; RED = [226, 11, 19]; }
+  if (brandKey === 'leaselane') { CHARCOAL = [30, 30, 30]; RED = [226, 11, 19]; company._logoData = await loadImageData(LEASE_LANE_LOGO_URL); }
   else { CHARCOAL = [21, 21, 21]; RED = [193, 18, 31]; }
   const qPrefix = brandKey === 'leaselane' ? 'LLC-Q-' : 'OSC-Q-';
   const quoteNum = data.quote_number || (qPrefix + Date.now().toString().slice(-6));

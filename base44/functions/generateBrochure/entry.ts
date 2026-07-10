@@ -16,6 +16,8 @@ async function loadImageData(url) {
   } catch { return null; }
 }
 
+const LEASE_LANE_LOGO_URL = 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/7030c76dc_lease-lane-containers-favicon-512.png';
+
 function getBrandColors(brandKey) {
   if (brandKey === 'leaselane') {
     return { CHARCOAL: [30, 30, 30], RED: [226, 11, 19], YELLOW: [255, 213, 0] };
@@ -50,6 +52,7 @@ async function buildBrochurePDF({ product, company, brandKey }) {
     loadedImages.push(await loadImageData(images[i]));
   }
   const coverImage = loadedImages[0];
+  if (brandKey === 'leaselane') { company._logoData = await loadImageData(LEASE_LANE_LOGO_URL); }
 
   // === COVER PAGE ===
   doc.setFillColor(...CHARCOAL);
@@ -60,12 +63,16 @@ async function buildBrochurePDF({ product, company, brandKey }) {
   doc.rect(0, 4, 80, 2, 'F');
 
   // Logo
-  doc.setFillColor(...RED);
-  doc.rect(14, 22, 16, 16, 'F');
-  doc.setTextColor(...WHITE);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.text(logoText, 22, 32, { align: 'center' });
+  if (company._logoData) {
+    try { doc.addImage(company._logoData.data, company._logoData.format, 13, 20, 20, 20); } catch {}
+  } else {
+    doc.setFillColor(...RED);
+    doc.rect(14, 22, 16, 16, 'F');
+    doc.setTextColor(...WHITE);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.text(logoText, 22, 32, { align: 'center' });
+  }
 
   // Company name
   doc.setTextColor(...WHITE);

@@ -1,6 +1,23 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { jsPDF } from 'npm:jspdf@4.2.1';
 
+const LEASE_LANE_LOGO_URL = 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/7030c76dc_lease-lane-containers-favicon-512.png';
+
+async function loadImageData(url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const ab = await blob.arrayBuffer();
+    const bytes = new Uint8Array(ab);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    const base64 = btoa(binary);
+    const isPng = (blob.type || '').includes('png') || (url || '').includes('.png');
+    return { data: 'data:' + (isPng ? 'image/png' : 'image/jpeg') + ';base64,' + base64, format: isPng ? 'PNG' : 'JPEG' };
+  } catch { return null; }
+}
+
 function getBrandColors(brandKey) {
   if (brandKey === 'leaselane') {
     return { CHARCOAL: [30, 30, 30], RED: [226, 11, 19], YELLOW: [255, 213, 0] };
@@ -19,9 +36,13 @@ function header(doc, company, brandKey, invoiceNum) {
   doc.setFillColor(...c.RED); doc.rect(0, 0, 210, 4, 'F');
   doc.setFillColor(...c.YELLOW); doc.rect(0, 4, 80, 1.5, 'F');
   // Logo block
-  doc.setFillColor(...c.RED); doc.rect(14, 10, 14, 14, 'F');
-  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
-  doc.text(company.logo_text || (brandKey === 'leaselane' ? 'LL' : 'OC'), 21, 19, { align: 'center' });
+  if (company._logoData) {
+    try { doc.addImage(company._logoData.data, company._logoData.format, 13, 9, 18, 18); } catch {}
+  } else {
+    doc.setFillColor(...c.RED); doc.rect(14, 10, 14, 14, 'F');
+    doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+    doc.text(company.logo_text || (brandKey === 'leaselane' ? 'LL' : 'OC'), 21, 19, { align: 'center' });
+  }
   // Company name
   doc.setFontSize(brandKey === 'leaselane' ? 14 : 16);
   doc.text((company.company_name || (brandKey === 'leaselane' ? 'LEASE LANE CONTAINERS LLC' : 'OUTBACK SHIPPING CONTAINERS LLC')).toUpperCase(), 32, 16);
@@ -342,6 +363,7 @@ Deno.serve(async (req) => {
     // Fetch company profile
     const profiles = await base44.asServiceRole.entities.CompanyProfile.filter({ brand_key: brandKey });
     const company = profiles[0] || {};
+    if (brandKey === 'leaselane') { company._logoData = await loadImageData(LEASE_LANE_LOGO_URL); }
 
     // Fetch payment settings
     let paymentSettings = null;

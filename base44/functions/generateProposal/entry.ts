@@ -1,6 +1,23 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { jsPDF } from 'npm:jspdf@4.2.1';
 
+const LEASE_LANE_LOGO_URL = 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/7030c76dc_lease-lane-containers-favicon-512.png';
+
+async function loadImageData(url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const ab = await blob.arrayBuffer();
+    const bytes = new Uint8Array(ab);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    const base64 = btoa(binary);
+    const isPng = (blob.type || '').includes('png') || (url || '').includes('.png');
+    return { data: 'data:' + (isPng ? 'image/png' : 'image/jpeg') + ';base64,' + base64, format: isPng ? 'PNG' : 'JPEG' };
+  } catch { return null; }
+}
+
 function getBrandColors(brandKey) {
   if (brandKey === 'leaselane') {
     return { CHARCOAL: [30, 30, 30], RED: [226, 11, 19], YELLOW: [255, 213, 0] };
@@ -25,10 +42,14 @@ function header(doc, company, brandKey, proposalNum) {
   doc.setFillColor(...c.CHARCOAL); doc.rect(0, 3, 210, 36, 'F');
 
   // Logo block with yellow border accent
-  doc.setFillColor(...c.RED); doc.rect(16, 11, 18, 18, 'F');
-  doc.setDrawColor(...c.YELLOW); doc.setLineWidth(0.6); doc.rect(16.5, 11.5, 17, 17);
-  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
-  doc.text(logoText, 25, 23, { align: 'center' });
+  if (company._logoData) {
+    try { doc.addImage(company._logoData.data, company._logoData.format, 16, 9, 20, 20); } catch {}
+  } else {
+    doc.setFillColor(...c.RED); doc.rect(16, 11, 18, 18, 'F');
+    doc.setDrawColor(...c.YELLOW); doc.setLineWidth(0.6); doc.rect(16.5, 11.5, 17, 17);
+    doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
+    doc.text(logoText, 25, 23, { align: 'center' });
+  }
 
   // Company name
   doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(isLL ? 12 : 13);
@@ -61,9 +82,13 @@ function footer(doc, page, company, brandKey, proposalNum) {
   doc.setFillColor(...c.RED); doc.rect(0, 277, 210, 0.8, 'F');
 
   // Left section - mini logo + company name
-  doc.setFillColor(...c.RED); doc.rect(16, 283, 7, 7, 'F');
-  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(5);
-  doc.text(logoText, 19.5, 287.8, { align: 'center' });
+  if (company._logoData) {
+    try { doc.addImage(company._logoData.data, company._logoData.format, 16, 281, 9, 9); } catch {}
+  } else {
+    doc.setFillColor(...c.RED); doc.rect(16, 283, 7, 7, 'F');
+    doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(5);
+    doc.text(logoText, 19.5, 287.8, { align: 'center' });
+  }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(...WHITE);
   doc.text((company.company_name || '').toUpperCase(), 26, 285);
   if (company.address) {
@@ -365,6 +390,7 @@ Deno.serve(async (req) => {
     // Fetch company profile
     const profiles = await base44.asServiceRole.entities.CompanyProfile.filter({ brand_key: brandKey });
     const company = profiles[0] || { company_name: brandKey === 'leaselane' ? 'Lease Lane Containers LLC' : 'Outback Shipping Containers LLC' };
+    if (brandKey === 'leaselane') { company._logoData = await loadImageData(LEASE_LANE_LOGO_URL); }
 
     // Generate proposal number
     const prefix = brandKey === 'leaselane' ? 'LL-PROP-' : 'OSC-PROP-';
