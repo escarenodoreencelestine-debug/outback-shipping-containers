@@ -2,47 +2,68 @@ import { getProductKind } from '@/utils/productIntelligence';
 
 export { getProductKind };
 
-const SIZE_CODE = { '10FT': '10', '20FT': '20', '40FT': '40', '45FT': '45', '53FT': '53' };
+const SIZE_CODE = { '10FT': '10', '16FT': '16', '20FT': '20', '30FT': '30', '40FT': '40', '45FT': '45', '53FT': '53' };
 
 function typeCode(product) {
   const t = (product.container_type || '').toLowerCase();
-  if (t.includes('high cube') || t.includes('hc')) return 'HC';
-  if (t.includes('reefer') || t.includes('refriger')) return 'RF';
+  const n = (product.name || '').toLowerCase();
+  const kind = getProductKind(product);
+  if (t.includes('high cube') || n.includes('high cube') || t.includes('9.5')) return 'HC';
+  if (t.includes('reefer') || n.includes('reefer') || n.includes('refriger')) return 'RF';
   if (t.includes('open side')) return 'OS';
   if (t.includes('open top')) return 'OT';
   if (t.includes('flat rack')) return 'FR';
   if (t.includes('double door')) return 'DD';
+  if (kind === 'pool') return 'PL';
+  if (kind === 'home') return 'HM';
+  if (kind === 'office') return 'OF';
+  if (kind === 'custom') return 'CU';
   return 'ST';
+}
+
+const ISO_LETTER_VALUES = { A: 10, B: 12, C: 13, D: 14, E: 15, F: 16, G: 17, H: 18, I: 19, J: 20, K: 21, L: 23, M: 24, N: 25, O: 26, P: 27, Q: 28, R: 29, S: 30, T: 31, U: 32, V: 34, W: 35, X: 36, Y: 37, Z: 38 };
+
+function isoCheckDigit(code10) {
+  let sum = 0;
+  for (let i = 0; i < 10; i++) {
+    const c = code10[i];
+    const val = /\d/.test(c) ? parseInt(c) : (ISO_LETTER_VALUES[c] || 0);
+    sum += val * Math.pow(2, i);
+  }
+  const r = sum % 11;
+  return r === 10 ? 0 : r;
 }
 
 export function containerIdPrefix(product) {
   const kind = getProductKind(product);
-  const size = SIZE_CODE[product.size] || '20';
-  if (kind === 'pool') return 'OCP-POOL';
-  if (kind === 'home') return 'OCH-HOME';
-  if (kind === 'office') return 'OCO-OFFICE';
-  if (kind === 'custom') return 'OCX-CUST';
-  return `OSC-${size}${typeCode(product)}`;
+  const text = [product.name, product.container_type].join(' ').toLowerCase();
+  if (text.includes('reefer') || text.includes('refriger')) return 'OCRU';
+  if (kind === 'pool') return 'OCPU';
+  if (kind === 'home') return 'OCHU';
+  if (kind === 'office') return 'OCOU';
+  if (kind === 'custom') return 'OCXU';
+  const owners = ['LNXU', 'GESU', 'CRSU', 'MMPU', 'DSZU', 'BBUU', 'ZXJU', 'TCLU', 'CXNU', 'MSCU', 'CMAU', 'ONEU'];
+  return owners[Math.floor(Math.random() * owners.length)];
 }
 
 export function skuPrefix(product) {
-  const kind = getProductKind(product);
   const size = SIZE_CODE[product.size] || '20';
-  if (kind === 'pool') return `OC-POOL-${size}`;
-  if (kind === 'home') return `OC-HOME-${size}`;
-  if (kind === 'office') return `OC-OFFICE-${size}`;
-  if (kind === 'custom') return `OC-CUST-${size}`;
   return `OC-${size}${typeCode(product)}`;
 }
 
-const rand6 = () => String(Math.floor(100000 + Math.random() * 900000));
-const rand3 = () => String(Math.floor(100 + Math.random() * 900));
+function rand6() { return String(Math.floor(Math.random() * 1000000)).padStart(6, '0'); }
+function rand3() { return String(Math.floor(Math.random() * 900) + 100); }
 
 export function generateContainerId(product, existing = []) {
   const prefix = containerIdPrefix(product);
   const set = new Set(existing);
   let id, attempts = 0;
-  do { id = `${prefix}-${rand6()}`; attempts++; } while (set.has(id) && attempts < 100);
+  do {
+    const digits = rand6();
+    const code = prefix + digits;
+    id = `${code}-${isoCheckDigit(code)}`;
+    attempts++;
+  } while (set.has(id) && attempts < 200);
   return id;
 }
 
@@ -50,7 +71,7 @@ export function generateSku(product, existing = []) {
   const prefix = skuPrefix(product);
   const set = new Set(existing);
   let sku, attempts = 0;
-  do { sku = `${prefix}-${rand3()}`; attempts++; } while (set.has(sku) && attempts < 100);
+  do { sku = `${prefix}-${rand3()}`; attempts++; } while (set.has(sku) && attempts < 200);
   return sku;
 }
 

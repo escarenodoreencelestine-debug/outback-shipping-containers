@@ -20,6 +20,8 @@ const LABELS = {
   'pool-installation': 'PoolInstall',
   'office-layout': 'OfficeLayout',
   'bill-of-sale': 'BillOfSale',
+  'stamped-plans': 'StampedPlans',
+  'blueprint': 'Blueprint',
 };
 
 // Resolves a pre-generated (server-side) product document URL, if present.
