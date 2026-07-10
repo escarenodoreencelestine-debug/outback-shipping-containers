@@ -53,7 +53,19 @@ function refOf(p) {
   return p.container_id || (p.id ? p.id.slice(-8).toUpperCase() : 'N/A');
 }
 
+function addWatermark(doc, text) {
+  try {
+    doc.setGState(new doc.GState({ opacity: 0.06 }));
+    doc.setTextColor(120, 120, 120);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(72);
+    doc.text(text, 105, 175, { align: 'center', angle: 45 });
+    doc.setGState(new doc.GState({ opacity: 1 }));
+  } catch {}
+}
+
 function header(doc, title, ref, brandKey, company) {
+  addWatermark(doc, 'LEGAL DOCUMENT');
   const c = getBrandColors(brandKey);
   const isLL = brandKey === 'leaselane';
   doc.setFillColor(...c.CHARCOAL); doc.rect(0, 0, 210, 32, 'F');
@@ -81,7 +93,7 @@ function footer(doc, page, title, ref, brandKey, company) {
   doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...MUTED);
   const contactLine = companyName + '  ·  ' + (company.address || '') + '  ·  ' + (company.phone || '') + '  ·  ' + (company.email || '');
   doc.text(contactLine, 105, 287, { align: 'center' });
-  doc.text(`${title}  ·  ${ref}  ·  Page ${page}`, 196, 287, { align: 'right' });
+  doc.text(`${title}  ·  ${ref}  ·  Rev 1.0  ·  Page ${page}`, 196, 287, { align: 'right' });
 }
 
 function makePager(doc, title, ref, brandKey, company) {

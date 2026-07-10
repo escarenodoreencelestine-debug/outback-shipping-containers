@@ -40,7 +40,19 @@ const LIGHT_GRAY = [248, 249, 250];
 const MUTED = [108, 117, 125];
 const WHITE = [255, 255, 255];
 
+function addWatermark(doc, text) {
+  try {
+    doc.setGState(new doc.GState({ opacity: 0.06 }));
+    doc.setTextColor(120, 120, 120);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(72);
+    doc.text(text, 105, 175, { align: 'center', angle: 45 });
+    doc.setGState(new doc.GState({ opacity: 1 }));
+  } catch {}
+}
+
 function header(doc, company, brandKey, proposalNum) {
+  addWatermark(doc, 'OFFICIAL PROPOSAL');
   const c = getBrandColors(brandKey);
   const isLL = brandKey === 'leaselane';
   const logoText = company.logo_text || (isLL ? 'LL' : 'OC');
@@ -110,7 +122,7 @@ function footer(doc, page, company, brandKey, proposalNum) {
 
   // Right section - doc number + page
   doc.setFont('helvetica', 'bold'); doc.setFontSize(6); doc.setTextColor(180, 180, 180);
-  doc.text('PROPOSAL ' + proposalNum, 194, 285, { align: 'right' });
+  doc.text('PROPOSAL ' + proposalNum + '  |  REV 1.0', 194, 285, { align: 'right' });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(130, 130, 130);
   doc.text('Page ' + page, 194, 290, { align: 'right' });
 

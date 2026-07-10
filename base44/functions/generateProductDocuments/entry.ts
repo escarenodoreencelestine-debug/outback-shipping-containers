@@ -71,7 +71,19 @@ function buildWarranty(p) {
   };
 }
 
+function addWatermark(doc, text) {
+  try {
+    doc.setGState(new doc.GState({ opacity: 0.06 }));
+    doc.setTextColor(120, 120, 120);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(72);
+    doc.text(text, 105, 175, { align: 'center', angle: 45 });
+    doc.setGState(new doc.GState({ opacity: 1 }));
+  } catch {}
+}
+
 function header(doc, title, ref) {
+  addWatermark(doc, 'CONTROLLED DOCUMENT');
   doc.setFillColor(...CHARCOAL); doc.rect(0, 0, 210, 32, 'F');
   doc.setFillColor(...RED); doc.rect(0, 0, 210, 4, 'F');
   doc.setFillColor(...YELLOW); doc.rect(0, 4, 80, 1.5, 'F');
@@ -87,10 +99,25 @@ function header(doc, title, ref) {
 }
 
 function footer(doc, page, title, ref) {
-  doc.setDrawColor(...CHARCOAL); doc.setLineWidth(0.2); doc.line(14, 282, 196, 282);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...MUTED);
-  doc.text(`Outback Shipping Containers LLC  ·  Houston, TX  ·  1-800-123-4567  ·  sales@outbackshippingcontainers.com`, 105, 287, { align: 'center' });
-  doc.text(`${title}  ·  ${ref}  ·  Page ${page}`, 196, 287, { align: 'right' });
+  const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  const dwgNo = 'OSC-' + (title || 'DOC').replace(/[^A-Za-z0-9]/g, '').slice(0, 12).toUpperCase() + '-' + ref;
+  doc.setDrawColor(...CHARCOAL); doc.setLineWidth(0.3); doc.rect(14, 277, 182, 15);
+  doc.setLineWidth(0.15);
+  doc.line(14, 282, 196, 282); doc.line(14, 287, 196, 287);
+  doc.line(80, 277, 80, 292); doc.line(140, 277, 140, 292);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(6); doc.setTextColor(...CHARCOAL);
+  doc.text('OUTBACK SHIPPING CONTAINERS LLC', 16, 280.5);
+  doc.text(title, 82, 280.5);
+  doc.text('DWG NO: ' + dwgNo, 142, 280.5);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(...MUTED);
+  doc.text('Houston, TX, USA', 16, 285.5);
+  doc.text('Ref: ' + ref, 82, 285.5);
+  doc.text('REV: 1.0  |  ' + today, 142, 285.5);
+  doc.text('outbackshippingcontainers.com', 16, 290.5);
+  doc.setFont('helvetica', 'bold'); doc.setTextColor(...RED);
+  doc.text('CONTROLLED DOCUMENT', 82, 290.5);
+  doc.setFont('helvetica', 'normal'); doc.setTextColor(...MUTED);
+  doc.text('SHEET ' + page, 142, 290.5);
 }
 
 function makePager(doc, title, ref) {

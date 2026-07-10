@@ -36,7 +36,19 @@ function drawOutbackBadge(doc, x, y, w, h, RED) {
   doc.text('OC', x + w / 2, y + h * 0.65, { align: 'center' });
 }
 
+function addWatermark(doc, text) {
+  try {
+    doc.setGState(new doc.GState({ opacity: 0.06 }));
+    doc.setTextColor(120, 120, 120);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(72);
+    doc.text(text, 105, 175, { align: 'center', angle: 45 });
+    doc.setGState(new doc.GState({ opacity: 1 }));
+  } catch {}
+}
+
 function header(doc, company, quoteNum) {
+  addWatermark(doc, 'OFFICIAL QUOTATION');
   doc.setFillColor(...CHARCOAL); doc.rect(0, 0, 210, 36, 'F');
   doc.setFillColor(...RED); doc.rect(0, 0, 210, 4, 'F');
   if (company._logoData) {
@@ -58,7 +70,7 @@ function footer(doc, page, company, quoteNum) {
   doc.setDrawColor(...CHARCOAL); doc.setLineWidth(0.2); doc.line(14, 282, 196, 282);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...MUTED);
   doc.text((company.name || '') + '  |  ' + (company.address || '') + '  |  ' + (company.phone || '') + '  |  ' + (company.email || ''), 105, 287, { align: 'center' });
-  doc.text('Quote ' + quoteNum + '  |  Page ' + page, 196, 287, { align: 'right' });
+  doc.text('Quote ' + quoteNum + '  |  Rev 1.0  |  Page ' + page, 196, 287, { align: 'right' });
 }
 
 function makePager(doc, company, quoteNum, startPage) {

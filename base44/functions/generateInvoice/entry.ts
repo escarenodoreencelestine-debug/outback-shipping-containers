@@ -41,7 +41,19 @@ const MUTED = [108, 117, 125];
 const WHITE = [255, 255, 255];
 const GREEN = [26, 122, 26];
 
+function addWatermark(doc, text) {
+  try {
+    doc.setGState(new doc.GState({ opacity: 0.06 }));
+    doc.setTextColor(120, 120, 120);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(72);
+    doc.text(text, 105, 175, { align: 'center', angle: 45 });
+    doc.setGState(new doc.GState({ opacity: 1 }));
+  } catch {}
+}
+
 function header(doc, company, brandKey, invoiceNum) {
+  addWatermark(doc, 'OFFICIAL INVOICE');
   const c = getBrandColors(brandKey);
   doc.setFillColor(...c.CHARCOAL); doc.rect(0, 0, 210, 36, 'F');
   doc.setFillColor(...c.RED); doc.rect(0, 0, 210, 4, 'F');
@@ -69,7 +81,7 @@ function footer(doc, page, company, invoiceNum) {
   doc.setDrawColor(200, 200, 200); doc.setLineWidth(0.2); doc.line(14, 282, 196, 282);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...MUTED);
   doc.text((company.company_name || '') + '  |  ' + (company.address || '') + '  |  ' + (company.phone || '') + '  |  ' + (company.email || ''), 105, 287, { align: 'center' });
-  doc.text('Invoice ' + invoiceNum + '  |  Page ' + page, 196, 287, { align: 'right' });
+  doc.text('Invoice ' + invoiceNum + '  |  Rev 1.0  |  Page ' + page, 196, 287, { align: 'right' });
 }
 
 function makePager(doc, company, brandKey, invoiceNum) {
