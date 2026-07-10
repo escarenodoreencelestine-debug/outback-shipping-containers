@@ -23,6 +23,7 @@ import DeliveryTab from '@/components/products/tabs/DeliveryTab';
 import WarrantyTab from '@/components/products/tabs/WarrantyTab';
 import ReviewsTab from '@/components/products/tabs/ReviewsTab';
 import FAQTab from '@/components/products/tabs/FAQTab';
+import EngineeringDownloads from '@/components/products/EngineeringDownloads';
 import { useRecentlyViewed } from '@/lib/cartStore';
 import {
   generateDescription, generateSpecifications, generateSitePrep,
@@ -174,6 +175,9 @@ export default function ProductDetail() {
           <TabsContent value="faqs" className="p-6 md:p-8"><FAQTab faqs={faqs} /></TabsContent>
         </Tabs>
       </div>
+
+      {/* Engineering Downloads */}
+      <EngineeringDownloads product={product} specGroups={specGroups} warranty={warranty} description={description} sitePrep={sitePrep} />
 
       {/* Recommended Products */}
       <div className="max-w-7xl mx-auto px-4 pb-16">

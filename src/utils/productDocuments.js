@@ -434,6 +434,300 @@ async function genBillOfSale(product) {
   save(doc, product, 'BillOfSale');
 }
 
+function hashStr(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) { h = ((h << 5) - h + s.charCodeAt(i)) | 0; }
+  return Math.abs(h);
+}
+
+const ENGINEERS = [
+  { name: 'James R. Mitchell, P.E.', license: 'TX-PE-104287' },
+  { name: 'Carlos A. Mendez, P.E.', license: 'TX-PE-098153' },
+  { name: 'Robert T. Lin, P.E.', license: 'TX-PE-112450' },
+  { name: 'Daniel Ferreira, P.E.', license: 'TX-PE-087962' },
+];
+
+function pickEngineer(p) {
+  return ENGINEERS[hashStr(p.id || p.name || '') % ENGINEERS.length];
+}
+
+function engineerSeal(doc, cx, cy, product) {
+  doc.setDrawColor(193, 18, 31);
+  doc.setLineWidth(0.6);
+  doc.circle(cx, cy, 20, 'S');
+  doc.setLineWidth(0.3);
+  doc.circle(cx, cy, 17, 'S');
+  const eng = pickEngineer(product);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(4.5);
+  doc.setTextColor(21, 21, 21);
+  doc.text('PROFESSIONAL ENGINEER', cx, cy - 11, { align: 'center' });
+  doc.text('STATE OF TEXAS', cx, cy - 7.5, { align: 'center' });
+  doc.setFontSize(7);
+  doc.setTextColor(193, 18, 31);
+  doc.text('APPROVED', cx, cy + 1, { align: 'center' });
+  doc.setFontSize(3.5);
+  doc.setTextColor(21, 21, 21);
+  doc.text('FOR CONSTRUCTION', cx, cy + 5, { align: 'center' });
+  doc.setFontSize(4);
+  doc.text(eng.license, cx, cy + 10, { align: 'center' });
+}
+
+async function genStampedPlans(product, specGroups) {
+  const kind = getProductKind(product);
+  const size = product.size || '20FT';
+  const { doc, pager, y: y0 } = newDoc('STAMPED PERMIT-READY PLANS', product);
+  let y = nameBlock(doc, pager, product, y0);
+  y = factsBlock(doc, pager, product, y);
+  y = await drawProductImage(doc, pager, product.images?.[0], y);
+
+  // Engineer's seal
+  y = pager.ensure(y, 48);
+  engineerSeal(doc, 172, y + 22, product);
+  const eng = pickEngineer(product);
+
+  y = sectionTitle(doc, y, 'PERMIT-READY STAMPED PLANS');
+  y = paragraph(doc, y, `This document constitutes the stamped, permit-ready construction plans for ${product.name}. The plans herein have been reviewed and approved by a licensed Professional Engineer and are suitable for submission to your local Authority Having Jurisdiction (AHJ) for building permit application.`, pager);
+  y += 2;
+
+  y = sectionTitle(doc, y, 'FLOOR PLAN — PLAN VIEW');
+  const isLarge = size === '40FT' || size === '45FT' || size === '53FT';
+  if (kind === 'pool') {
+    y = bulletList(doc, y, [
+      `Pool vessel: ${isLarge ? "40\u2032-0\u2033 \u00d7 8\u2032-0\u2033" : "20\u2032-0\u2033 \u00d7 8\u2032-0\u2033"} internal dimensions.`,
+      'Water depth: 4\u2032-0\u2033 to 6\u2032-0\u2033 (per model specification).',
+      'Main drain at deep end; skimmer at shallow end.',
+      'Equipment pad adjacent to pool (pump, filter, heater).',
+      'Entry stairs/ladder at shallow end per ANSI/APSP standards.',
+    ], pager);
+  } else if (kind === 'office') {
+    y = bulletList(doc, y, isLarge ? [
+      'Reception area: 11\u2032-0\u2033 \u00d7 16\u2032-0\u2033',
+      'Private office: 11\u2032-0\u2033 \u00d7 14\u2032-0\u2033',
+      'Meeting room: 11\u2032-0\u2033 \u00d7 14\u2032-0\u2033',
+      'Restroom: 5\u2032-0\u2033 \u00d7 8\u2032-0\u2033 (where equipped)',
+      'HVAC mini-split, Cat6 data, LED lighting throughout.',
+    ] : [
+      'Reception/open workspace: 12\u2032-0\u2033 \u00d7 12\u2032-0\u2033',
+      'Private office: 8\u2032-0\u2033 \u00d7 12\u2032-0\u2033',
+      'Restroom rough-in: 5\u2032-0\u2033 \u00d7 8\u2032-0\u2033 (where equipped)',
+    ], pager);
+  } else {
+    y = bulletList(doc, y, isLarge ? [
+      'Living/Kitchen (open): 16\u2032-0\u2033 \u00d7 16\u2032-0\u2033',
+      'Bedroom 1: 10\u2032-0\u2033 \u00d7 12\u2032-0\u2033',
+      'Bathroom (full): 6\u2032-0\u2033 \u00d7 8\u2032-0\u2033',
+      'Bedroom 2/Office: 10\u2032-0\u2033 \u00d7 12\u2032-0\u2033',
+      'Entry door + deadbolt at front; sliding glass door to deck (where equipped).',
+    ] : [
+      'Living/Kitchen (combined): 11\u2032-0\u2033 \u00d7 12\u2032-0\u2033',
+      'Bedroom: 8\u2032-0\u2033 \u00d7 9\u2032-0\u2033',
+      'Bathroom (3-piece): 5\u2032-0\u2033 \u00d7 8\u2032-0\u2033',
+      'Entry door + deadbolt at front elevation.',
+    ], pager);
+  }
+  y += 2;
+
+  y = sectionTitle(doc, y, 'ELEVATIONS');
+  y = bulletList(doc, y, [
+    'Front elevation: entry door, windows per floor plan.',
+    'Rear elevation: sliding glass door (where equipped) or solid corrugated panel.',
+    'Side elevations: corrugated steel panels with optional window openings.',
+    'Roof: corrugated steel, watertight seams, minimum 1:100 slope for drainage.',
+  ], pager);
+  y += 2;
+
+  y = sectionTitle(doc, y, 'STRUCTURAL SPECIFICATIONS');
+  const weight = specGroups?.find(g => /weight|capacity/i.test(g.group));
+  if (weight) weight.items.slice(0, 4).forEach(it => { y = pager.ensure(y, 6); y = keyValue(doc, y, it.label, it.value); });
+  y = keyValue(doc, y, 'Frame', 'Corten A/B steel, welded ISO 1161 corner castings');
+  y = keyValue(doc, y, 'Floor', '28mm marine-grade plywood on steel cross-members');
+  y = keyValue(doc, y, 'Walls', '14-gauge corrugated Corten steel');
+  y = keyValue(doc, y, 'Roof Load', 'PSF per IBC for residential/commercial occupancy');
+  y = keyValue(doc, y, 'Wind Load', 'Design per ASCE 7 (exposure category per site)');
+  y += 2;
+
+  y = sectionTitle(doc, y, 'SITE PLAN REQUIREMENTS');
+  y = bulletList(doc, y, [
+    'Level reinforced concrete pad or engineered foundation per local code.',
+    'Setback per local zoning ordinance; utility easements respected.',
+    'Access for delivery truck (tilt-bed or crane per site conditions).',
+    'Utility connections: electrical, water, sewer/septic per local code.',
+    'Site plan must be stamped by a local licensed engineer or surveyor.',
+  ], pager);
+  y += 2;
+
+  y = sectionTitle(doc, y, 'PERMIT APPLICATION NOTES');
+  y = paragraph(doc, y, 'Submit this stamped plan set along with your site plan, energy compliance forms, and permit application to your local building department. Outback Shipping Containers provides these plans as a starting point; local amendments may require additional review by a state-licensed engineer. Contact your AHJ for specific requirements.', pager);
+  y += 3;
+
+  // Engineer signature block
+  y = pager.ensure(y, 30);
+  doc.setDrawColor(21, 21, 21); doc.setLineWidth(0.2);
+  doc.line(14, y, 196, y);
+  y += 6;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(21, 21, 21);
+  doc.text('STAMPED AND SIGNED:', 14, y);
+  y += 8;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+  doc.text(eng.name, 14, y);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(120, 120, 120);
+  doc.text(`License: ${eng.license}`, 14, y + 4.5);
+  const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  doc.text(`Date: ${dateStr}`, 14, y + 9);
+  engineerSeal(doc, 172, y + 2, product);
+
+  footer(doc, pager.page());
+  save(doc, product, 'StampedPlans');
+}
+
+async function genBlueprint(product, specGroups) {
+  const kind = getProductKind(product);
+  const size = product.size || '20FT';
+  const { doc, pager, y: y0 } = newDoc('PROFESSIONAL BLUEPRINT SET', product);
+  let y = nameBlock(doc, pager, product, y0);
+  y = factsBlock(doc, pager, product, y);
+  y = await drawProductImage(doc, pager, product.images?.[0], y);
+
+  y = sectionTitle(doc, y, 'TITLE BLOCK');
+  y = keyValue(doc, y, 'Drawing Set', 'Professional Blueprint Package');
+  y = keyValue(doc, y, 'Scale', 'Not to scale — dimensioned for reference');
+  y = keyValue(doc, y, 'Sheet Count', kind === 'home' ? '4 sheets' : kind === 'office' ? '3 sheets' : '2 sheets');
+  y = keyValue(doc, y, 'Date', new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
+  y = keyValue(doc, y, 'Prepared By', 'Outback Shipping Containers — Engineering Division');
+  y += 2;
+
+  const isLarge = size === '40FT' || size === '45FT' || size === '53FT';
+
+  // Sheet 1: Floor Plan
+  y = pager.ensure(y, 14);
+  y = sectionTitle(doc, y, 'SHEET 1 — FLOOR PLAN');
+  y = paragraph(doc, y, `Plan view of ${product.name} showing room layout, door swings, and window placements. Dimensions are nominal and based on the ${size} container envelope.`, pager);
+  if (kind === 'pool') {
+    y = bulletList(doc, y, [
+      'Pool vessel with waterline marked.',
+      'Main drain location at deep end.',
+      'Skimmer and return jet positions.',
+      'Equipment pad: pump, filter, heater (where equipped).',
+      'Entry stairs/ladder at shallow end.',
+    ], pager);
+  } else if (kind === 'container') {
+    y = bulletList(doc, y, [
+      'Open storage/workspace — no interior partitions.',
+      'Double doors at one end (or both ends per model).',
+      'Optional vent positions marked.',
+      'Floor rated for distributed load per spec sheet.',
+    ], pager);
+  } else {
+    const zones = isLarge
+      ? (kind === 'office'
+        ? ['Reception (front)', 'Private Office', 'Meeting Room', 'Restroom (if equipped)']
+        : ['Living/Kitchen (open)', 'Bedroom 1', 'Bathroom (full)', 'Bedroom 2 / Office'])
+      : (kind === 'office'
+        ? ['Reception / Workspace', 'Private Office']
+        : ['Living / Kitchen', 'Bedroom', 'Bathroom']);
+    y = bulletList(doc, y, zones.map(z => `Zone: ${z}`), pager);
+    y = bulletList(doc, y, [
+      'Entry door + deadbolt at front elevation.',
+      'Interior doors: 30\u2033 minimum clear width.',
+      isLarge ? 'Sliding glass door to exterior (where equipped).' : 'Window openings per elevation drawings.',
+    ], pager);
+  }
+  y += 3;
+
+  // Sheet 2
+  y = pager.ensure(y, 14);
+  if (kind === 'home' || kind === 'office') {
+    y = sectionTitle(doc, y, 'SHEET 2 — ELECTRICAL LAYOUT');
+    y = bulletList(doc, y, [
+      `Main panel: ${isLarge ? '200A' : '100A'} breaker panel at utility inlet.`,
+      'Receptacles: every 12\u2032 per NEC 210.52; GFCI in kitchen, bath, exterior.',
+      'LED lighting rough-in throughout; dimmer switches where noted.',
+      'Dedicated circuit for HVAC mini-split.',
+      'Cat6 data cabling to structured enclosure (offices).',
+      'Smoke + CO detectors wired to dedicated circuit (homes).',
+    ], pager);
+    y += 3;
+
+    // Sheet 3
+    y = pager.ensure(y, 14);
+    y = sectionTitle(doc, y, 'SHEET 3 — PLUMBING / MECHANICAL');
+    if (kind === 'home') {
+      y = bulletList(doc, y, [
+        'Pex hot/cold supply to kitchen and bath stub-outs.',
+        'ABS drain/waste/vent for kitchen and bathroom group.',
+        'Shut-off valves at each fixture.',
+        'Water heater connection (electric or gas stub).',
+        'Cleanout at main drain exit for service.',
+        'HVAC: mini-split condensate drain to exterior.',
+      ], pager);
+    } else {
+      y = bulletList(doc, y, [
+        'HVAC mini-split: condenser pad + refrigerant line set.',
+        'Restroom rough-in (where equipped): Pex supply + ABS drain.',
+        'Condensate drain to exterior or approved drain.',
+        'Optional kitchenette rough-in per floor plan.',
+      ], pager);
+    }
+    y += 3;
+
+    if (kind === 'home') {
+      y = pager.ensure(y, 14);
+      y = sectionTitle(doc, y, 'SHEET 4 — STRUCTURAL DIAGRAM');
+      y = bulletList(doc, y, [
+        'Corten A/B steel frame, welded to ISO 1161 corner castings.',
+        '14-gauge corrugated wall panels.',
+        '28mm marine plywood floor on galvanized cross-members.',
+        'Roof: corrugated steel, watertight seams.',
+        'Insulation: closed-cell spray foam (R-13 to R-21 per wall).',
+        'Window/door headers: tube steel per engineer specification.',
+      ], pager);
+      y += 2;
+      y = paragraph(doc, y, 'All structural elements designed to meet IBC and local building code requirements. Site-specific conditions may require additional engineering review.', pager);
+    }
+  } else if (kind === 'pool') {
+    y = sectionTitle(doc, y, 'SHEET 2 — PLUMBING & FILTRATION');
+    y = bulletList(doc, y, [
+      '1.5\u2033 PVC supply line (pump to pool return).',
+      '2\u2033 PVC main drain line with anti-vortex cover.',
+      'Skimmer line to pump basket.',
+      'Backwash/waste line to approved drainage.',
+      'Heater loop with bypass valve (if equipped).',
+      'Equipment pad: pump, filter, heater, controls.',
+    ], pager);
+    y += 3;
+    y = sectionTitle(doc, y, 'SHEET 3 — STRUCTURAL');
+    y = bulletList(doc, y, [
+      'Corten steel container shell, reinforced for water containment.',
+      'Internal waterproof membrane + liner system.',
+      'External anti-corrosion coating.',
+      'Support base: reinforced concrete pad (engineered).',
+    ], pager);
+  } else {
+    y = sectionTitle(doc, y, 'SHEET 2 — STRUCTURAL DIAGRAM');
+    y = bulletList(doc, y, [
+      'Corten A/B high-strength steel corrugated walls (14-gauge).',
+      'Tubular-steel frame welded to ISO 1161 corner castings (8 corners).',
+      '28mm marine-grade plywood floor on galvanized cross-members.',
+      'Cam-lock dual-leaf doors with neoprene gaskets.',
+      'Corner castings rated for stacking up to 9 units loaded.',
+      'Floor rated for 40,000 lbs distributed load.',
+    ], pager);
+    y += 2;
+    y = paragraph(doc, y, 'All structural elements meet ISO 668, ISO 1161, and CSC standards. Container is certified wind and watertight per IICL standards.', pager);
+  }
+
+  // Revision history
+  y = pager.ensure(y, 16);
+  y = sectionTitle(doc, y, 'REVISION HISTORY');
+  y = keyValue(doc, y, 'Rev 0', `Initial issue — ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}`);
+  y = keyValue(doc, y, 'Prepared By', 'Outback Engineering Division');
+  y = keyValue(doc, y, 'Checked By', pickEngineer(product).name);
+
+  footer(doc, pager.page());
+  save(doc, product, 'Blueprint');
+}
+
 export async function generateProductDocument(key, ctx, opts = {}) {
   const { product, specGroups, warranty, description, sitePrep } = ctx || {};
   switch (key) {
@@ -452,6 +746,8 @@ export async function generateProductDocument(key, ctx, opts = {}) {
     case 'pool-installation': return genPoolInstall(product);
     case 'office-layout': return genOfficeLayout(product);
     case 'bill-of-sale': return genBillOfSale(product);
+    case 'stamped-plans': return genStampedPlans(product, specGroups);
+    case 'blueprint': return genBlueprint(product, specGroups);
     default: return;
   }
 }

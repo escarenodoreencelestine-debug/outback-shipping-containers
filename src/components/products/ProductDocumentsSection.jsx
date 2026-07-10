@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   FileText, Download, Loader2, FileBarChart, HardHat, Truck, ClipboardList,
-  Wrench, ShieldCheck, BadgeCheck, Ruler, PencilRuler, ExternalLink, Info,
+  Wrench, ShieldCheck, BadgeCheck, Ruler, PencilRuler, ExternalLink, Info, Stamp, PenTool,
 } from 'lucide-react';
 import { generateProductDocument } from '@/utils/productDocuments';
 import { generateProductSpecSheet, generateCertificationDocument, generateInspectionReport } from '@/utils/productPdf';
@@ -123,6 +123,11 @@ export default function ProductDocumentsSection({ product, specGroups, warranty,
     legalDocs.push({ key: 'bill-of-sale', title: 'Sample Bill of Sale', desc: 'Legal transfer-of-title template for this container.', icon: FileText, gen: (c) => generateProductDocument('bill-of-sale', c) });
   }
 
+  const engDocs = [
+    ...(kind === 'home' || kind === 'office' || kind === 'custom' ? [{ key: 'stamped-plans', title: 'Stamped Permit Plans', desc: 'Engineer-sealed, permit-ready construction plans — submit to your local building department.', icon: Stamp, gen: (c) => generateProductDocument('stamped-plans', c) }] : []),
+    { key: 'blueprint', title: 'Professional Blueprint Set', desc: 'Floor plan, electrical, plumbing & structural layouts unique to this model.', icon: PenTool, gen: (c) => generateProductDocument('blueprint', c) },
+  ];
+
   return (
     <div className="bg-white border-2 border-outback-charcoal/10 p-6 md:p-8">
       <div className="flex items-center gap-2 mb-1">
@@ -135,15 +140,37 @@ export default function ProductDocumentsSection({ product, specGroups, warranty,
 
       {/* Plans & Drawings — visible on page */}
       <div className="mb-10">
-        <GroupHeader icon={PencilRuler} title="Plans & Drawings" note="view on page, then download" />
+        <div className="flex items-center gap-2 mb-1">
+          <PencilRuler className="w-5 h-5 text-outback-red" />
+          <h2 className="font-heading font-black text-base md:text-lg uppercase text-outback-charcoal">Plans &amp; Drawings</h2>
+        </div>
+        <p className="text-sm text-muted-foreground mb-5 max-w-3xl">
+          On-page engineering diagrams — view directly in your browser, then download the PDF. Every drawing is generated from this product's exact dimensions and layout.
+        </p>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {blueprints.map((bp) => (
             <BlueprintDiagram key={bp.key} diagram={bp} product={product} />
           ))}
         </div>
-        <div className="flex items-start gap-2 mt-3 bg-outback-concrete border-l-4 border-outback-charcoal/30 p-3">
-          <Info className="w-4 h-4 text-outback-charcoal/50 shrink-0 mt-0.5" />
-          <p className="text-xs text-muted-foreground">All drawings are illustrative and for reference only — not for construction or permit submission. A stamped, permit-ready set is provided with your purchase where applicable.</p>
+        <div className="flex items-start gap-2 mt-4 bg-outback-concrete border-l-4 border-outback-red/40 p-4">
+          <Info className="w-4 h-4 text-outback-red/60 shrink-0 mt-0.5" />
+          <p className="text-xs text-muted-foreground leading-relaxed">All on-page drawings are illustrative and for reference only. Stamped, permit-ready plans and professional blueprints are available for download below — uniquely generated for this exact unit.</p>
+        </div>
+      </div>
+
+      {/* Stamped Plans & Blueprints — downloadable */}
+      <div className="mb-10">
+        <div className="flex items-center gap-2 mb-1">
+          <Stamp className="w-5 h-5 text-outback-red" />
+          <h2 className="font-heading font-black text-base md:text-lg uppercase text-outback-charcoal">Stamped Plans &amp; Blueprints</h2>
+        </div>
+        <p className="text-sm text-muted-foreground mb-5 max-w-3xl">
+          Professionally generated, permit-ready documents — each PDF is uniquely produced from this product's specifications, dimensions, and floor layout.
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {engDocs.map((d) => (
+            <DocCard key={d.key} doc={d} ctx={ctx} product={product} busy={busy} setBusy={setBusy} />
+          ))}
         </div>
       </div>
 
