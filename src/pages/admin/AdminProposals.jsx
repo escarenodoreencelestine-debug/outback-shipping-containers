@@ -67,7 +67,6 @@ export default function AdminProposals() {
   };
 
   const analyzeConversation = async (skipUpload = false) => {
-    if (!product) { toast({ title: 'Select a product first', variant: 'destructive' }); return; }
     if (!skipUpload && conversationFiles.length === 0) {
       toast({ title: 'Upload conversation files', description: 'Or click "Skip — Enter Manually"', variant: 'destructive' });
       return;
@@ -77,8 +76,11 @@ export default function AdminProposals() {
       if (!skipUpload) {
         const signedUrls = [];
         for (const file of conversationFiles) {
-          const res = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: file.uri });
-          signedUrls.push(res.signed_url);
+          if (file.url) { signedUrls.push(file.url); }
+          else {
+            const res = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: file.uri });
+            signedUrls.push(res.signed_url);
+          }
         }
         const profile = profiles[brandKey] || {};
         const llmRes = await base44.integrations.Core.InvokeLLM({
@@ -90,12 +92,17 @@ export default function AdminProposals() {
         setAnalysis(llmRes);
         const ci = llmRes.client_info || {};
         const di = llmRes.delivery || {};
+        const pi = llmRes.product_info || {};
         setData(prev => ({
           ...prev,
           client_name: ci.name || prev.client_name,
           client_company: ci.company || '',
           client_address: ci.address || '',
           client_email: ci.email || '',
+          product_name: prev.product_name || pi.name || '',
+          product_size: prev.product_size || pi.size || '',
+          product_category: prev.product_category || pi.category || '',
+          condition: prev.condition || pi.condition || '',
           project_summary: llmRes.project_summary || prev.project_summary,
           features: llmRes.features?.length ? llmRes.features : prev.features,
           delivery_address: di.address || '',
@@ -223,7 +230,10 @@ export default function AdminProposals() {
           </div>
           <div className="flex justify-between">
             <button onClick={() => setStep(1)} className="h-10 px-6 bg-white border-2 border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal font-heading font-bold uppercase text-xs tracking-wider flex items-center gap-2 transition-colors"><ChevronLeft className="w-4 h-4" /> Back</button>
-            <button onClick={() => product && setStep(3)} disabled={!product} className="h-10 px-6 bg-outback-charcoal hover:bg-outback-red disabled:opacity-40 text-white font-heading font-bold uppercase text-xs tracking-wider flex items-center gap-2 transition-colors">Next <ChevronRight className="w-4 h-4" /></button>
+            <div className="flex gap-3">
+              <button onClick={() => setStep(3)} className="h-10 px-5 bg-white border-2 border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal font-heading font-bold uppercase text-xs tracking-wider transition-colors">Skip — Custom Product</button>
+              <button onClick={() => product && setStep(3)} disabled={!product} className="h-10 px-6 bg-outback-charcoal hover:bg-outback-red disabled:opacity-40 text-white font-heading font-bold uppercase text-xs tracking-wider flex items-center gap-2 transition-colors">Next <ChevronRight className="w-4 h-4" /></button>
+            </div>
           </div>
         </div>
       )}

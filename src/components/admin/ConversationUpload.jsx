@@ -18,10 +18,24 @@ export default function ConversationUpload({ files, onFilesChange }) {
       const uploaded = [];
       for (const file of newFiles) {
         if (file.size > MAX_SIZE) { alert(`${file.name} exceeds 25MB limit`); continue; }
-        const res = await base44.integrations.Core.UploadPrivateFile({ file });
+        let fileUri = null;
+        let fileUrl = null;
+        // Try private upload first; fall back to public upload on network error
+        try {
+          const privRes = await base44.integrations.Core.UploadPrivateFile({ file });
+          fileUri = privRes.file_uri;
+        } catch (privErr) {
+          try {
+            const pubRes = await base44.integrations.Core.UploadFile({ file });
+            fileUrl = pubRes.file_url;
+          } catch (pubErr) {
+            throw new Error(`Could not upload ${file.name}: ${pubErr.message || privErr.message || 'Network error'}`);
+          }
+        }
         uploaded.push({
           name: file.name,
-          uri: res.file_uri,
+          uri: fileUri,
+          url: fileUrl,
           type: file.type || (file.name.endsWith('.pdf') ? 'application/pdf' : 'image'),
           size: file.size,
           previewUrl: (file.type || '').startsWith('image/') ? URL.createObjectURL(file) : null,
@@ -43,6 +57,7 @@ export default function ConversationUpload({ files, onFilesChange }) {
   const handlePreview = async (file) => {
     try {
       if (file.previewUrl) { window.open(file.previewUrl, '_blank'); return; }
+      if (file.url) { window.open(file.url, '_blank'); return; }
       const res = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: file.uri });
       window.open(res.signed_url, '_blank');
     } catch (e) { alert('Could not preview file'); }
