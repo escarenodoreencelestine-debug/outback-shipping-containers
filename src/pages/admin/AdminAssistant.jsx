@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, ImagePlus, X, Loader2, Bot, Sparkles, Receipt, FileSignature, BookOpen, Download, FileText, CheckCircle2, Copy, Check, Paperclip } from 'lucide-react';
+import { Send, ImagePlus, X, Loader2, Bot, Sparkles, Receipt, FileSignature, BookOpen, Download, FileText, CheckCircle2, Copy, Check, Paperclip, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
@@ -53,13 +53,6 @@ Here's what I can do:
 
 Try uploading a document with the **📎 paperclip button** to edit an existing PDF, or upload an image and say **"generate a quote"** to create a new one.`;
 
-const QUICK_ACTIONS = [
-  { label: 'Generate Quote', icon: Receipt, prompt: "Generate a quote" },
-  { label: 'Generate Proposal', icon: FileSignature, prompt: "Generate a proposal" },
-  { label: 'Generate Brochure', icon: BookOpen, href: '/admin/brochures' },
-  { label: 'Analyze Client Chat', icon: Sparkles, prompt: "Please analyze these client conversation screenshots and extract all client requirements, product details, pricing discussed, delivery address, and any special requests." },
-];
-
 const PROMPT_TEMPLATES = [
   { label: 'Quote', text: 'Generate a quote as a downloadable PDF' },
   { label: 'Proposal', text: 'Generate a proposal as a downloadable PDF' },
@@ -69,13 +62,25 @@ const PROMPT_TEMPLATES = [
 
 export default function AdminAssistant() {
   const { toast } = useToast();
-  const [messages, setMessages] = useState([{ role: 'assistant', content: WELCOME }]);
+  const [messages, setMessages] = useState(() => {
+    try {
+      const saved = localStorage.getItem('adminAssistantChat');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [{ role: 'assistant', content: WELCOME }];
+  });
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [images, setImages] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(null);
-  const [docSession, setDocSession] = useState(null);
+  const [docSession, setDocSession] = useState(() => {
+    try {
+      const saved = localStorage.getItem('adminAssistantDocSession');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return null;
+  });
   const [docUploading, setDocUploading] = useState(false);
   const [docAnalyzing, setDocAnalyzing] = useState(false);
   const [docBrand, setDocBrand] = useState('outback');
@@ -89,6 +94,33 @@ export default function AdminAssistant() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
+
+  // Persist chat history to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('adminAssistantChat', JSON.stringify(messages));
+    } catch {}
+  }, [messages]);
+
+  // Persist document editing session to localStorage
+  useEffect(() => {
+    try {
+      if (docSession) {
+        localStorage.setItem('adminAssistantDocSession', JSON.stringify(docSession));
+      } else {
+        localStorage.removeItem('adminAssistantDocSession');
+      }
+    } catch {}
+  }, [docSession]);
+
+  const clearChatHistory = () => {
+    setMessages([{ role: 'assistant', content: WELCOME }]);
+    setDocSession(null);
+    setImages([]);
+    localStorage.removeItem('adminAssistantChat');
+    localStorage.removeItem('adminAssistantDocSession');
+    toast({ title: 'Chat history cleared' });
+  };
 
   // Fetch product catalog and company info for AI context
   useEffect(() => {
@@ -473,19 +505,6 @@ export default function AdminAssistant() {
     }
   };
 
-  const startQuickAction = (action) => {
-    if (action.href) return;
-    if (action.prompt) {
-      const typedDetails = input.trim();
-      if (typedDetails) {
-        setInput('');
-        sendMessage(`${action.prompt} — ${typedDetails}`);
-      } else {
-        sendMessage(action.prompt);
-      }
-    }
-  };
-
   const applyPromptTemplate = (template) => {
     setInput(template.text);
     navigator.clipboard.writeText(template.text).then(() => {
@@ -503,38 +522,7 @@ export default function AdminAssistant() {
         icon={Bot}
       />
 
-      <div className="bg-white border-2 border-outback-charcoal/10 flex flex-col" style={{ height: 'calc(100vh - 280px)', minHeight: '500px' }}>
-        {/* Quick actions bar */}
-        <div className="flex items-center gap-2 p-3 border-b-2 border-outback-charcoal/10 overflow-x-auto flex-nowrap">
-          <span className="text-[10px] font-heading font-bold uppercase text-muted-foreground shrink-0 mr-1">Quick Actions:</span>
-          {QUICK_ACTIONS.map((action, i) => {
-            const content = (
-              <span className="flex items-center gap-1.5">
-                <action.icon className="w-3 h-3" />
-                {action.label}
-              </span>
-            );
-            return action.href ? (
-              <Link
-                key={i}
-                to={action.href}
-                className="shrink-0 px-3 py-1.5 bg-outback-concrete hover:bg-outback-red hover:text-white text-outback-charcoal text-[10px] font-heading font-bold uppercase tracking-wider transition-colors"
-              >
-                {content}
-              </Link>
-            ) : (
-              <button
-                key={i}
-                onClick={() => startQuickAction(action)}
-                disabled={loading}
-                className="shrink-0 px-3 py-1.5 bg-outback-concrete hover:bg-outback-red hover:text-white text-outback-charcoal text-[10px] font-heading font-bold uppercase tracking-wider transition-colors disabled:opacity-50"
-              >
-                {content}
-              </button>
-            );
-          })}
-        </div>
-
+      <div className="bg-white border-2 border-outback-charcoal/10 flex flex-col" style={{ height: 'calc(100vh - 200px)', minHeight: '600px' }}>
         {/* Copyable prompt templates */}
         <div className="flex items-center gap-2 px-3 py-2 border-b-2 border-outback-charcoal/10 overflow-x-auto flex-nowrap bg-outback-concrete/50">
           <span className="text-[10px] font-heading font-bold uppercase text-muted-foreground shrink-0 mr-1">Prompt Library:</span>
@@ -554,6 +542,14 @@ export default function AdminAssistant() {
               )}
             </button>
           ))}
+          <button
+            onClick={clearChatHistory}
+            className="ml-auto shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-white border border-outback-red/30 hover:bg-outback-red hover:text-white text-outback-red text-[10px] font-heading font-bold uppercase tracking-wider transition-colors"
+            title="Clear all chat history and document sessions"
+          >
+            <Trash2 className="w-3 h-3" />
+            Clear History
+          </button>
         </div>
 
         {/* Messages */}

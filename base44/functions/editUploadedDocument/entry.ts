@@ -171,16 +171,6 @@ function buildCorrectedPDF({ edited, company, brandKey }) {
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
 
-  // Watermark
-  try {
-    doc.setGState(new doc.GState({ opacity: 0.06 }));
-    doc.setTextColor(120, 120, 120);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(72);
-    doc.text('CORRECTED', 105, 175, { align: 'center', angle: 45 });
-    doc.setGState(new doc.GState({ opacity: 1 }));
-  } catch {}
-
   // Header
   doc.setFillColor(...CHARCOAL); doc.rect(0, 0, 210, 36, 'F');
   doc.setFillColor(...RED); doc.rect(0, 0, 210, 4, 'F');
@@ -196,7 +186,7 @@ function buildCorrectedPDF({ edited, company, brandKey }) {
   doc.text(docType, 196, 16, { align: 'right' });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(180, 180, 180);
   if (docNum) doc.text('Ref: ' + docNum, 196, 22, { align: 'right' });
-  doc.text('Corrected: ' + today, 196, 26, { align: 'right' });
+  doc.text(today, 196, 26, { align: 'right' });
 
   let page = 1;
   let y = 44;
@@ -238,14 +228,6 @@ function buildCorrectedPDF({ edited, company, brandKey }) {
   // Title
   doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...CHARCOAL);
   doc.text(docType, 14, y); y += 10;
-
-  // Correction notice
-  ensure(12);
-  doc.setFillColor(...LIGHT_GRAY); doc.rect(14, y, 182, 10, 'F');
-  doc.setFillColor(...RED); doc.rect(14, y, 3, 10, 'F');
-  doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(...CHARCOAL);
-  doc.text('This document has been corrected per admin instructions on ' + today + '.', 20, y + 6);
-  y += 16;
 
   // Client info
   if (edited.client_name || edited.client_email || edited.client_phone) {
@@ -352,7 +334,7 @@ function buildCorrectedPDF({ edited, company, brandKey }) {
   doc.setDrawColor(200, 200, 200); doc.setLineWidth(0.2); doc.line(14, 282, 196, 282);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...MUTED);
   doc.text(companyName + '  |  ' + (company.address || '') + '  |  ' + (company.phone || '') + '  |  ' + (company.email || ''), 105, 287, { align: 'center' });
-  doc.text(docType + '  |  ' + (docNum || 'Corrected') + '  |  Page ' + page, 196, 287, { align: 'right' });
+  doc.text(docType + '  |  ' + docNum + '  |  Page ' + page, 196, 287, { align: 'right' });
 
   return doc;
 }
@@ -466,7 +448,7 @@ Deno.serve(async (req) => {
       const doc = buildCorrectedPDF({ edited, company, brandKey });
       const pdfBytes = doc.output('arraybuffer');
       const baseName = (file_name || 'document').replace(/\.[^/.]+$/, '');
-      const fileName = 'Corrected-' + baseName + '-' + Date.now().toString().slice(-6) + '.pdf';
+      const fileName = baseName + '-' + Date.now().toString().slice(-6) + '.pdf';
       const file = new File([new Uint8Array(pdfBytes)], fileName, { type: 'application/pdf' });
       const upRes = await base44.asServiceRole.integrations.Core.UploadFile({ file });
       const fileUrl = upRes.file_url;
@@ -507,7 +489,7 @@ Deno.serve(async (req) => {
     const doc = buildCorrectedPDF({ edited, company, brandKey });
     const pdfBytes = doc.output('arraybuffer');
     const baseName = (file_name || 'document').replace(/\.[^/.]+$/, '');
-    const fileName = 'Corrected-' + baseName + '-' + Date.now().toString().slice(-6) + '.pdf';
+    const fileName = baseName + '-' + Date.now().toString().slice(-6) + '.pdf';
     const file = new File([new Uint8Array(pdfBytes)], fileName, { type: 'application/pdf' });
     const upRes = await base44.asServiceRole.integrations.Core.UploadFile({ file });
     const fileUrl = upRes.file_url;
