@@ -1,9 +1,10 @@
 import { jsPDF } from 'jspdf';
 import {
   header, footer, makePager, sectionTitle, keyValue, bulletList, paragraph, drawProductImage,
+  drawProductImageGallery,
   generateProductSpecSheet, generateProductBrochure, svgToPng,
 } from '@/utils/productPdf';
-import { getProductKind } from '@/utils/productIntelligence';
+import { getProductKind } from '@/utils/productKind';
 import { getContainerId } from '@/utils/productIdentity';
 import { getBlueprints } from '@/utils/blueprintGenerator';
 
@@ -44,20 +45,77 @@ function save(doc, product, label, returnDoc) {
 }
 
 async function genWarranty(product, warranty, returnDoc) {
+  const kind = getProductKind(product);
   const { doc, pager, y: y0 } = newDoc('WARRANTY INFORMATION', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
+
   y = sectionTitle(doc, y, 'WARRANTY COVERAGE');
-  y = keyValue(doc, y, 'Structural', warranty.structural);
-  y = keyValue(doc, y, 'Manufacturing', warranty.manufacturing);
-  y = keyValue(doc, y, 'Paint / Finish', warranty.paint);
+  y = keyValue(doc, y, 'Structural Integrity', warranty.structural);
+  y = keyValue(doc, y, 'Manufacturing Defects', warranty.manufacturing);
+  y = keyValue(doc, y, 'Paint / Exterior Finish', warranty.paint);
   y = keyValue(doc, y, 'Installed Equipment', warranty.equipment);
+  y = keyValue(doc, y, 'Warranty Start Date', 'Date of delivery to the purchaser');
+  y = keyValue(doc, y, 'Warranty Transferability', 'Transferable to subsequent owner with written notice');
   y += 2;
-  y = sectionTitle(doc, y, 'EXCLUSIONS');
-  y = bulletList(doc, y, warranty.exclusions || [], pager);
+
+  y = sectionTitle(doc, y, 'COVERAGE DETAILS');
+  y = paragraph(doc, y, `Outback Shipping Containers LLC ("Outback") warrants to the original purchaser that the ${product.name} (Container ID: ${refOf(product)}, SKU: ${product.sku || 'N/A'}) shall be free from defects in materials and workmanship under normal use and service for the periods specified above. This warranty is valid only for the original purchaser and is conditioned upon proper installation, maintenance, and use in accordance with the provided Maintenance Guide and Site Preparation Guide.`, pager);
   y += 3;
-  y = paragraph(doc, y, 'To make a warranty claim, contact Outback Shipping Containers within 48 hours of discovering the issue. Provide your Container ID and SKU, photos of the defect, and a description of the conditions. Claims are reviewed within 5 business days.', pager);
+
+  if (kind === 'pool') {
+    y = sectionTitle(doc, y, 'POOL-SPECIFIC COVERAGE');
+    y = bulletList(doc, y, [
+      'Waterproofing membrane: 2-year warranty against leakage through the vessel shell or welded seams.',
+      'Filtration system (pump, filter, heater): 1-year manufacturer warranty against mechanical failure.',
+      'Interior liner/finish: 1-year warranty against delamination or peeling under normal water chemistry.',
+      'Glass viewing panel: 1-year warranty against seal failure (excludes impact damage).',
+      'Plumbing fittings: 1-year warranty against leaks at factory-installed joints.',
+    ], pager);
+    y += 3;
+  } else if (kind === 'home' || kind === 'office') {
+    y = sectionTitle(doc, y, 'BUILDING SYSTEMS COVERAGE');
+    y = bulletList(doc, y, [
+      'Electrical rough-in: 1-year warranty against wiring defects (NEC compliance).',
+      'Plumbing rough-in: 1-year warranty against supply/DWV joint failure (IPC compliance).',
+      'Insulation: 1-year warranty against settling or voids exceeding 5% of installed area.',
+      'Windows and doors: 1-year warranty against seal failure, operation defects, or glass failure.',
+      'HVAC rough-in: 1-year warranty on dedicated circuit and condensate drain installation.',
+      'Interior drywall: 1-year warranty against joint cracking exceeding 1/16" under normal conditions.',
+    ], pager);
+    y += 3;
+  }
+
+  y = sectionTitle(doc, y, 'EXCLUSIONS & LIMITATIONS');
+  y = bulletList(doc, y, warranty.exclusions || [], pager);
+  y = bulletList(doc, y, [
+    'Damage from improper site preparation, inadequate foundation, or ground settling.',
+    'Surface rust or corrosion from scratches, impacts, or environmental exposure not reported within 48 hours.',
+    'Modifications, alterations, or repairs made by third parties without Outback\'s written authorization.',
+    'Damage from improper maintenance, neglect, or failure to follow the provided Maintenance Guide.',
+    'Normal wear and cosmetic aging including paint fade, surface oxidation, and gasket compression.',
+    'Acts of nature including flooding, seismic events, hurricanes, tornadoes, or lightning strikes.',
+    'Damage during transport or lifting not performed by Outback-approved carriers or riggers.',
+    'Condensation, mold, or mildew resulting from inadequate ventilation or climate control by the owner.',
+    'Damage from improper water chemistry (pool products) — maintain pH 7.2-7.6 and sanitizer per guide.',
+  ], pager);
+  y += 3;
+
+  y = sectionTitle(doc, y, 'WARRANTY CLAIM PROCEDURE');
+  y = paragraph(doc, y, 'To file a warranty claim, contact Outback Shipping Containers within 48 hours of discovering the defect. Provide: (1) Container ID and SKU, (2) proof of purchase, (3) dated photographs clearly showing the defect, (4) a written description of the conditions and timeline. Claims are reviewed within 5 business days. Approved claims will be remedied by repair, replacement of the defective component, or prorated refund at Outback\'s discretion. The purchaser must allow Outback or its authorized representative reasonable access to inspect the claimed defect.', pager);
+  y += 3;
+
+  y = sectionTitle(doc, y, 'LIMITATION OF LIABILITY');
+  y = paragraph(doc, y, 'OUTBACK\'S TOTAL LIABILITY UNDER THIS WARRANTY SHALL NOT EXCEED THE ORIGINAL PURCHASE PRICE OF THE PRODUCT. IN NO EVENT SHALL OUTBACK BE LIABLE FOR INCIDENTAL, CONSEQUENTIAL, OR INDIRECT DAMAGES INCLUDING BUT NOT LIMITED TO LOSS OF USE, LOSS OF INCOME, PROPERTY DAMAGE, OR PERSONAL INJURY. THIS WARRANTY IS IN LIEU OF ALL OTHER WARRANTIES, EXPRESS OR IMPLIED, INCLUDING MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE. SOME STATES DO NOT ALLOW LIMITATIONS ON INCIDENTAL OR CONSEQUENTIAL DAMAGES, SO THE ABOVE LIMITATION MAY NOT APPLY.', pager);
+  y += 3;
+
+  y = sectionTitle(doc, y, 'DOCUMENT CONTROL');
+  y = keyValue(doc, y, 'Document ID', `OSC-WR-${refOf(product)}-${new Date().getFullYear()}`);
+  y = keyValue(doc, y, 'Revision', '1.0');
+  y = keyValue(doc, y, 'Issue Date', new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
+  y = keyValue(doc, y, 'Classification', 'Warranty Terms — Legal Document');
+
   footer(doc, pager.page());
   return save(doc, product, 'Warranty', returnDoc);
 }
@@ -67,7 +125,7 @@ async function genMaintenance(product) {
   const { doc, pager, y: y0 } = newDoc('MAINTENANCE GUIDE', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
   y = sectionTitle(doc, y, 'ROUTINE MAINTENANCE SCHEDULE');
   const schedule = kind === 'pool' ? [
     ['Weekly', 'Test water chemistry (pH 7.2-7.6, chlorine 1-3 ppm), skim debris, empty skimmer basket.'],
@@ -101,6 +159,12 @@ async function genMaintenance(product) {
     'Ensure drainage away from the base; avoid constant ground contact with moisture.',
     'For coastal installations, rinse exterior monthly to remove salt deposits.',
   ], pager);
+  y += 3;
+  y = sectionTitle(doc, y, 'DOCUMENT CONTROL');
+  y = keyValue(doc, y, 'Document ID', `OSC-MT-${refOf(product)}-${new Date().getFullYear()}`);
+  y = keyValue(doc, y, 'Revision', '1.0');
+  y = keyValue(doc, y, 'Issue Date', new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
+  y = keyValue(doc, y, 'Classification', 'Maintenance Guide — Customer Reference');
   footer(doc, pager.page());
   save(doc, product, 'Maintenance');
 }
@@ -109,7 +173,7 @@ async function genSitePrep(product, sitePrep) {
   const { doc, pager, y: y0 } = newDoc('SITE PREPARATION GUIDE', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
   y = sectionTitle(doc, y, 'OVERVIEW');
   y = paragraph(doc, y, sitePrep.intro, pager);
   y = sectionTitle(doc, y, 'SITE REQUIREMENTS');
@@ -125,7 +189,7 @@ async function genDatasheet(product, specGroups, description) {
   const { doc, pager, y: y0 } = newDoc('PRODUCT DATASHEET', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
   const dims = specGroups.find(g => g.group === 'Dimensions');
   if (dims) {
     y = sectionTitle(doc, y, 'KEY DIMENSIONS');
@@ -144,7 +208,7 @@ async function genDelivery(product) {
   const { doc, pager, y: y0 } = newDoc('DELIVERY GUIDE', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
   y = sectionTitle(doc, y, 'DELIVERY OVERVIEW');
   y = paragraph(doc, y, `${product.name} is delivered nationwide by Outback Shipping Containers. Estimated delivery is ${product.delivery_estimate || '5-10 business days'} from order confirmation, including 1-3 business days handling and 4-7 business days transit. Sales tax is paid by Outback - no surprise charges at delivery.`, pager);
   y = sectionTitle(doc, y, 'DELIVERY METHODS');
@@ -160,6 +224,15 @@ async function genDelivery(product) {
     'Inspect the container on delivery; report any issues within 48 hours for resolution.',
     'Signature required at delivery unless prior arrangement is made.',
   ], pager);
+  y += 3;
+  y = sectionTitle(doc, y, 'DELIVERY TERMS');
+  y = paragraph(doc, y, 'Delivery is quoted separately based on destination ZIP code and site access. Tilt-bed delivery places the container directly on your level site; flatbed delivery requires a crane or forklift on-site. Customer is responsible for site preparation per the Site Preparation Guide, including adequate access, clear overhead clearance, and a level, firm surface. Outback Shipping Containers reserves the right to assess additional charges for difficult access, reroutes, or rescheduled deliveries. Sales tax is paid by Outback; no additional tax is charged at delivery.', pager);
+  y += 3;
+  y = sectionTitle(doc, y, 'DOCUMENT CONTROL');
+  y = keyValue(doc, y, 'Document ID', `OSC-DL-${refOf(product)}-${new Date().getFullYear()}`);
+  y = keyValue(doc, y, 'Revision', '1.0');
+  y = keyValue(doc, y, 'Issue Date', new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
+  y = keyValue(doc, y, 'Classification', 'Delivery Guide — Customer Reference');
   footer(doc, pager.page());
   save(doc, product, 'Delivery');
 }
@@ -168,7 +241,7 @@ async function genStructural(product, specGroups) {
   const { doc, pager, y: y0 } = newDoc('STRUCTURAL INFORMATION', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
   y = sectionTitle(doc, y, 'STRUCTURAL SPECIFICATIONS');
   const weight = specGroups.find(g => g.group === 'Weight & Capacity');
   if (weight) weight.items.forEach(it => { y = pager.ensure(y, 7); y = keyValue(doc, y, it.label, it.value); });
@@ -186,6 +259,12 @@ async function genStructural(product, specGroups) {
   y = keyValue(doc, y, 'Stacking Capacity', 'Up to 9-high when loaded (ISO certified)');
   y = keyValue(doc, y, 'Floor Load', '40,000 lbs distributed / 200 lbs/sq ft concentrated');
   y = keyValue(doc, y, 'Lifting Points', '8 ISO corner castings - spreader frame required');
+  y += 3;
+  y = sectionTitle(doc, y, 'DOCUMENT CONTROL');
+  y = keyValue(doc, y, 'Document ID', `OSC-ST-${refOf(product)}-${new Date().getFullYear()}`);
+  y = keyValue(doc, y, 'Revision', '1.0');
+  y = keyValue(doc, y, 'Issue Date', new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
+  y = keyValue(doc, y, 'Classification', 'Structural Information — Engineering Reference');
   footer(doc, pager.page());
   save(doc, product, 'Structural');
 }
@@ -195,7 +274,7 @@ async function genUtility(product) {
   const { doc, pager, y: y0 } = newDoc('UTILITY CONNECTION GUIDE', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
   if (kind === 'pool') {
     y = sectionTitle(doc, y, 'PLUMBING & FILTRATION');
     y = bulletList(doc, y, [
@@ -244,7 +323,7 @@ async function genFloorPlan(product) {
   const { doc, pager, y: y0 } = newDoc('FLOOR PLAN LAYOUT', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
   const size = product.size || '20FT';
   const featText = (product.features || []).join(' ').toLowerCase();
   const isDouble = featText.includes('double') || (product.container_type || '').toLowerCase().includes('double');
@@ -271,7 +350,7 @@ async function genPlumbing(product) {
   const { doc, pager, y: y0 } = newDoc('PLUMBING LAYOUT', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
   if (kind === 'pool') {
     y = sectionTitle(doc, y, 'POOL PLUMBING');
     y = bulletList(doc, y, [
@@ -303,7 +382,7 @@ async function genElectrical(product) {
   const { doc, pager, y: y0 } = newDoc('ELECTRICAL LAYOUT', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
   y = sectionTitle(doc, y, 'SERVICE & PANEL');
   y = bulletList(doc, y, [
     'Main panel: 100A or 200A breakers, NEC-compliant.',
@@ -329,7 +408,7 @@ async function genPoolInstall(product) {
   const { doc, pager, y: y0 } = newDoc('POOL INSTALLATION GUIDE', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
   y = sectionTitle(doc, y, 'PLACEMENT');
   y = bulletList(doc, y, [
     'Prepare a level reinforced concrete pad (4"-6") or compacted base.',
@@ -358,7 +437,7 @@ async function genOfficeLayout(product) {
   const { doc, pager, y: y0 } = newDoc('OFFICE LAYOUT GUIDE', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
   y = sectionTitle(doc, y, 'INTERIOR LAYOUT');
   y = paragraph(doc, y, `${product.name} is a turnkey modular office. The interior is insulated, drywalled, and finished for productive workspace. Final layout adapts to your door/window configuration and number of offices.`, pager);
   y = sectionTitle(doc, y, 'TYPICAL CONFIGURATION');
@@ -411,13 +490,21 @@ async function genBillOfSale(product) {
 
   y = sectionTitle(doc, y, 'CONDITION & TERMS');
   y = bulletList(doc, y, [
-    'The container is sold "AS-IS, WHERE-IS" with all faults, except as expressly covered by the Seller warranty.',
-    'Seller warrants good title to the goods, free of all liens and encumbrances, and transfers all right, title, and interest to the Buyer upon receipt of full payment.',
-    'Buyer acknowledges having had the opportunity to inspect the container prior to purchase.',
-    'Risk of loss passes to the Buyer upon delivery to the agreed drop location.',
-    'This document is a SAMPLE for reference only; the executed Bill of Sale is issued at the time of sale.',
+    'The goods are sold "AS-IS, WHERE-IS" with all faults, except as expressly covered by the Seller\'s written warranty.',
+    'Seller warrants good title to the goods, free and clear of all liens, encumbrances, and third-party claims, and transfers all right, title, and interest to the Buyer upon receipt of full payment.',
+    'Buyer acknowledges having had the opportunity to inspect the goods prior to purchase and accepts the condition as documented in the accompanying Inspection Report.',
+    'Risk of loss passes to the Buyer upon delivery to the agreed drop location. Title transfers upon full payment.',
+    'Sales tax is paid by the Seller (Outback Shipping Containers); no additional tax is due at delivery.',
+    'Delivery is coordinated by the Seller; the Buyer is responsible for site preparation per the Site Preparation Guide.',
+    'Buyer is responsible for obtaining any required permits, zoning approvals, and utility connections.',
+    'The Seller warrants that the goods conform to the specifications set forth in the Specification Sheet.',
+    'Any dispute arising from this sale shall be governed by the laws of the State of Texas.',
   ], pager);
   y += 5;
+
+  y = sectionTitle(doc, y, 'WARRANTY DISCLAIMER');
+  y = paragraph(doc, y, 'EXCEPT FOR THE EXPRESS WRITTEN WARRANTY PROVIDED BY SELLER, NO OTHER WARRANTY, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTY OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, IS PROVIDED. SELLER\'S TOTAL LIABILITY SHALL NOT EXCEED THE PURCHASE PRICE. IN NO EVENT SHALL SELLER BE LIABLE FOR INCIDENTAL OR CONSEQUENTIAL DAMAGES. THIS BILL OF SALE CONSTITUTES THE ENTIRE AGREEMENT BETWEEN THE PARTIES REGARDING THE SALE OF THE GOODS DESCRIBED HEREIN.', pager);
+  y += 4;
 
   y = sectionTitle(doc, y, 'SIGNATURES');
   y = pager.ensure(y, 22);
@@ -480,7 +567,7 @@ async function genStampedPlans(product, specGroups) {
   const { doc, pager, y: y0 } = newDoc('STAMPED PERMIT-READY PLANS', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
 
   // Engineer's seal
   y = pager.ensure(y, 48);
@@ -712,7 +799,7 @@ async function genBlueprint(product, specGroups) {
   const { doc, pager, y: y0 } = newDoc('PERMIT-READY BLUEPRINT SET', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
-  y = await drawProductImage(doc, pager, product.images?.[0], y);
+  y = await drawProductImageGallery(doc, pager, product.images, y);
 
   // Title block
   y = sectionTitle(doc, y, 'TITLE BLOCK');
