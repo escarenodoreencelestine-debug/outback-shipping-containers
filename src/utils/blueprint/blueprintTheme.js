@@ -89,12 +89,19 @@ export function applyBlueprintTheme(svg) {
  * Renders a themed blueprint SVG to a high-resolution PDF and triggers
  * a download. The PDF preserves the blueprint blue background.
  */
+function sanitizeSvgXml(svg) {
+  if (!svg) return svg;
+  return svg.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+);)/g, '&amp;');
+}
+
 export async function downloadBlueprintPdf(svgString, filename) {
+  const sanitized = sanitizeSvgXml(svgString);
   const parser = new DOMParser();
-  const doc = parser.parseFromString(svgString, 'image/svg+xml');
+  const doc = parser.parseFromString(sanitized, 'image/svg+xml');
   const svgEl = doc.documentElement;
 
-  const xml = new XMLSerializer().serializeToString(svgEl);
+  const rawXml = new XMLSerializer().serializeToString(svgEl);
+  const xml = sanitizeSvgXml(rawXml);
   const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
 
   const img = new Image();
