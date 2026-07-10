@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Receipt, Download, Loader2, Mail, Eye, Copy, Building2, ChevronRight } from 'lucide-react';
+import { Receipt, Download, Loader2, Mail, Eye, Copy, Building2, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
 import { triggerFileDownload } from '@/utils/fileDownload';
@@ -22,6 +22,13 @@ export default function AdminInvoices() {
   const [search, setSearch] = useState('');
   const [paySettings, setPaySettings] = useState(null);
   const [paySaving, setPaySaving] = useState(false);
+  const [showNewOrder, setShowNewOrder] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newOrder, setNewOrder] = useState({
+    customer_name: '', customer_email: '', customer_phone: '',
+    items: [{ name: '', quantity: 1, price: 0 }],
+    shipping_cost: 0, tax: 0, notes: '',
+  });
 
   useEffect(() => {
     base44.entities.Order.filter({}, '-created_date', 100)
@@ -75,6 +82,59 @@ export default function AdminInvoices() {
       />
     </div>
   );
+
+  const newItemTotal = (item) => (Number(item.price) || 0) * (Number(item.quantity) || 1);
+  const newSubtotal = () => newOrder.items.reduce((s, i) => s + newItemTotal(i), 0);
+  const newTotal = () => newSubtotal() + (Number(newOrder.shipping_cost) || 0) + (Number(newOrder.tax) || 0);
+
+  const updateItem = (idx, key, val) => {
+    setNewOrder(prev => ({ ...prev, items: prev.items.map((it, i) => i === idx ? { ...it, [key]: val } : it) }));
+  };
+  const addItem = () => setNewOrder(prev => ({ ...prev, items: [...prev.items, { name: '', quantity: 1, price: 0 }] }));
+  const removeItem = (idx) => setNewOrder(prev => ({ ...prev, items: prev.items.filter((_, i) => i !== idx) }));
+
+  const resetNewOrder = () => {
+    setNewOrder({ customer_name: '', customer_email: '', customer_phone: '', items: [{ name: '', quantity: 1, price: 0 }], shipping_cost: 0, tax: 0, notes: '' });
+  };
+
+  const createOrder = async () => {
+    if (!newOrder.customer_name || !newOrder.customer_email) {
+      toast({ title: 'Missing info', description: 'Name and email are required.', variant: 'destructive' });
+      return;
+    }
+    if (newOrder.items.some(i => !i.name)) {
+      toast({ title: 'Missing item name', description: 'Every line item needs a name.', variant: 'destructive' });
+      return;
+    }
+    setCreating(true);
+    try {
+      const orderNum = 'OSC-' + Date.now().toString().slice(-6);
+      const created = await base44.entities.Order.create({
+        order_number: orderNum,
+        customer_name: newOrder.customer_name,
+        customer_email: newOrder.customer_email,
+        customer_phone: newOrder.customer_phone,
+        items: newOrder.items.map(i => ({ name: i.name, quantity: Number(i.quantity) || 1, price: Number(i.price) || 0 })),
+        subtotal: newSubtotal(),
+        shipping_cost: Number(newOrder.shipping_cost) || 0,
+        tax: Number(newOrder.tax) || 0,
+        total: newTotal(),
+        status: 'pending',
+        payment_status: 'pending',
+        payment_method: 'invoice',
+        notes: newOrder.notes,
+      });
+      setOrders(prev => [created, ...prev]);
+      setSelected(created);
+      setResult(null);
+      setShowNewOrder(false);
+      resetNewOrder();
+      toast({ title: 'Order created', description: orderNum + ' — ready to invoice.' });
+    } catch (e) {
+      toast({ title: 'Error', description: e.message, variant: 'destructive' });
+    }
+    setCreating(false);
+  };
 
   const filtered = orders.filter(o => {
     if (!search) return true;
@@ -175,7 +235,12 @@ export default function AdminInvoices() {
 
       {/* Order selection */}
       <div className="bg-white border-2 border-outback-charcoal/10 p-5">
-        <h3 className="font-heading font-black text-base uppercase text-outback-charcoal mb-4">Select Order</h3>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-heading font-black text-base uppercase text-outback-charcoal">Select Order</h3>
+          <button onClick={() => setShowNewOrder(true)} className="h-9 px-4 bg-outback-red hover:bg-red-700 text-white font-heading font-bold uppercase text-[10px] tracking-wider flex items-center gap-2 transition-colors">
+            <Plus className="w-3.5 h-3.5" /> New Order
+          </button>
+        </div>
         <input
           type="text"
           value={search}
@@ -280,6 +345,88 @@ export default function AdminInvoices() {
               <button onClick={() => generateInvoice(true, clientEmail)} disabled={!clientEmail || emailing} className="flex-1 h-10 bg-outback-red hover:bg-red-700 disabled:opacity-40 text-white font-heading font-bold uppercase text-xs tracking-wider flex items-center justify-center gap-2 transition-colors">
                 {emailing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />} Send
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* New order modal */}
+      {showNewOrder && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => !creating && setShowNewOrder(false)}>
+          <div className="bg-white max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="px-6 py-4 border-b-2 border-outback-charcoal/10 flex items-center justify-between sticky top-0 bg-white z-10">
+              <h3 className="font-heading font-black text-base uppercase text-outback-charcoal">Create New Order</h3>
+              <button onClick={() => setShowNewOrder(false)} disabled={creating}><X className="w-5 h-5" /></button>
+            </div>
+            <div className="p-6 space-y-5">
+              <p className="text-xs text-muted-foreground">For clients who didn't order through the website. Fill in the details below and the order will be created and ready to invoice immediately.</p>
+
+              {/* Customer info */}
+              <div>
+                <h4 className="font-heading font-bold text-xs uppercase text-muted-foreground mb-3">Client Details</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">Name *</label>
+                    <input value={newOrder.customer_name} onChange={e => setNewOrder({ ...newOrder, customer_name: e.target.value })} className="w-full h-10 px-3 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">Email *</label>
+                    <input type="email" value={newOrder.customer_email} onChange={e => setNewOrder({ ...newOrder, customer_email: e.target.value })} className="w-full h-10 px-3 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none" />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">Phone</label>
+                    <input value={newOrder.customer_phone} onChange={e => setNewOrder({ ...newOrder, customer_phone: e.target.value })} className="w-full h-10 px-3 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Line items */}
+              <div>
+                <h4 className="font-heading font-bold text-xs uppercase text-muted-foreground mb-3">Line Items</h4>
+                <div className="space-y-2">
+                  {newOrder.items.map((item, idx) => (
+                    <div key={idx} className="flex items-start gap-2">
+                      <input value={item.name} onChange={e => updateItem(idx, 'name', e.target.value)} placeholder="Item name" className="flex-1 h-10 px-3 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none" />
+                      <input type="number" min="1" value={item.quantity} onChange={e => updateItem(idx, 'quantity', e.target.value)} placeholder="Qty" className="w-20 h-10 px-2 border border-outback-charcoal/15 rounded-none text-sm text-center focus:border-outback-red focus:outline-none" />
+                      <input type="number" min="0" value={item.price} onChange={e => updateItem(idx, 'price', e.target.value)} placeholder="Price" className="w-28 h-10 px-2 border border-outback-charcoal/15 rounded-none text-sm text-right focus:border-outback-red focus:outline-none" />
+                      <div className="w-28 h-10 flex items-center justify-end pr-3 font-mono font-semibold text-sm text-outback-charcoal border border-transparent">${newItemTotal(item).toLocaleString()}</div>
+                      <button onClick={() => removeItem(idx)} disabled={newOrder.items.length === 1} className="w-10 h-10 flex items-center justify-center text-red-500 hover:bg-red-50 disabled:opacity-30 shrink-0"><Trash2 className="w-4 h-4" /></button>
+                    </div>
+                  ))}
+                </div>
+                <button onClick={addItem} className="mt-2 h-9 px-4 bg-white border-2 border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal font-heading font-bold uppercase text-[10px] tracking-wider flex items-center gap-2 transition-colors"><Plus className="w-3.5 h-3.5" /> Add Item</button>
+              </div>
+
+              {/* Extras */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">Shipping Cost</label>
+                  <input type="number" min="0" value={newOrder.shipping_cost} onChange={e => setNewOrder({ ...newOrder, shipping_cost: e.target.value })} className="w-full h-10 px-3 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">Tax</label>
+                  <input type="number" min="0" value={newOrder.tax} onChange={e => setNewOrder({ ...newOrder, tax: e.target.value })} className="w-full h-10 px-3 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">Notes</label>
+                <textarea value={newOrder.notes} onChange={e => setNewOrder({ ...newOrder, notes: e.target.value })} rows={2} className="w-full px-3 py-2 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none" />
+              </div>
+
+              {/* Total */}
+              <div className="border-t-2 border-outback-charcoal/10 pt-4 space-y-1">
+                <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal</span><span className="font-mono">${newSubtotal().toLocaleString()}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-muted-foreground">Shipping</span><span className="font-mono">${(Number(newOrder.shipping_cost) || 0).toLocaleString()}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-muted-foreground">Tax</span><span className="font-mono">${(Number(newOrder.tax) || 0).toLocaleString()}</span></div>
+                <div className="flex justify-between pt-2"><span className="font-heading font-black uppercase">Total</span><span className="font-heading font-black text-xl text-outback-red">${newTotal().toLocaleString()}</span></div>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button onClick={() => setShowNewOrder(false)} disabled={creating} className="flex-1 h-11 bg-white border-2 border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal font-heading font-bold uppercase text-xs tracking-wider transition-colors">Cancel</button>
+                <button onClick={createOrder} disabled={creating} className="flex-1 h-11 bg-outback-red hover:bg-red-700 disabled:opacity-40 text-white font-heading font-bold uppercase text-xs tracking-wider flex items-center justify-center gap-2 transition-colors">
+                  {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Create &amp; Select
+                </button>
+              </div>
             </div>
           </div>
         </div>
