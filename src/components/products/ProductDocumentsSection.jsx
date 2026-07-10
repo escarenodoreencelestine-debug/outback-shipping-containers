@@ -123,7 +123,8 @@ export default function ProductDocumentsSection({ product, specGroups, warranty,
     legalDocs.push({ key: 'bill-of-sale', title: 'Sample Bill of Sale', desc: 'Legal transfer-of-title template for this container.', icon: FileText, gen: (c) => generateProductDocument('bill-of-sale', c) });
   }
 
-  const engDocs = [
+  // Standard shipping containers do not require permit-ready blueprints or stamped plans.
+  const engDocs = kind === 'container' ? [] : [
     ...(kind === 'home' || kind === 'office' || kind === 'custom' ? [{ key: 'stamped-plans', title: 'Stamped Permit Plans', desc: 'Engineer-sealed, permit-ready construction plans — submit to your local building department.', icon: Stamp, gen: (c) => generateProductDocument('stamped-plans', c) }] : []),
     { key: 'blueprint', title: 'Permit-Ready Blueprint Set', desc: 'Complete drawing set: floor plan, electrical, plumbing, structural, foundation, elevations & cross-sections — uniquely generated per model.', icon: PenTool, gen: (c) => generateProductDocument('blueprint', c) },
   ];
@@ -138,41 +139,45 @@ export default function ProductDocumentsSection({ product, specGroups, warranty,
         Every document and diagram below is generated uniquely for <span className="font-semibold text-outback-charcoal">{product.name}</span> from its exact specifications, dimensions, and layout — no two products share identical content. View plans directly on the page, then download the PDF.
       </p>
 
-      {/* Plans & Drawings — visible on page */}
-      <div className="mb-10">
-        <div className="flex items-center gap-2 mb-1">
-          <PencilRuler className="w-5 h-5 text-outback-red" />
-          <h2 className="font-heading font-black text-base md:text-lg uppercase text-outback-charcoal">Plans &amp; Drawings</h2>
+      {/* Plans & Drawings — visible on page (not shown for standard shipping containers) */}
+      {blueprints.length > 0 && (
+        <div className="mb-10">
+          <div className="flex items-center gap-2 mb-1">
+            <PencilRuler className="w-5 h-5 text-outback-red" />
+            <h2 className="font-heading font-black text-base md:text-lg uppercase text-outback-charcoal">Plans &amp; Drawings</h2>
+          </div>
+          <p className="text-sm text-muted-foreground mb-5 max-w-3xl">
+            On-page engineering diagrams — view directly in your browser, then download the PDF. Every drawing is generated from this product's exact dimensions and layout.
+          </p>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {blueprints.map((bp) => (
+              <BlueprintDiagram key={bp.key} diagram={bp} product={product} />
+            ))}
+          </div>
+          <div className="flex items-start gap-2 mt-4 bg-outback-concrete border-l-4 border-outback-red/40 p-4">
+            <Info className="w-4 h-4 text-outback-red/60 shrink-0 mt-0.5" />
+            <p className="text-xs text-muted-foreground leading-relaxed">All on-page drawings are professionally generated, dimensioned in feet-inches, and prepared per IBC 2021, ASCE 7-22, NEC 2023, and IPC 2021. Stamped, permit-ready plans and professional blueprints are available for download below — uniquely generated for this exact unit.</p>
+          </div>
         </div>
-        <p className="text-sm text-muted-foreground mb-5 max-w-3xl">
-          On-page engineering diagrams — view directly in your browser, then download the PDF. Every drawing is generated from this product's exact dimensions and layout.
-        </p>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {blueprints.map((bp) => (
-            <BlueprintDiagram key={bp.key} diagram={bp} product={product} />
-          ))}
-        </div>
-        <div className="flex items-start gap-2 mt-4 bg-outback-concrete border-l-4 border-outback-red/40 p-4">
-          <Info className="w-4 h-4 text-outback-red/60 shrink-0 mt-0.5" />
-          <p className="text-xs text-muted-foreground leading-relaxed">All on-page drawings are professionally generated, dimensioned in feet-inches, and prepared per IBC 2021, ASCE 7-22, NEC 2023, and IPC 2021. Stamped, permit-ready plans and professional blueprints are available for download below — uniquely generated for this exact unit.</p>
-        </div>
-      </div>
+      )}
 
-      {/* Stamped Plans & Blueprints — downloadable */}
-      <div className="mb-10">
-        <div className="flex items-center gap-2 mb-1">
-          <Stamp className="w-5 h-5 text-outback-red" />
-          <h2 className="font-heading font-black text-base md:text-lg uppercase text-outback-charcoal">Stamped Plans &amp; Blueprints</h2>
+      {/* Stamped Plans & Blueprints — downloadable (not shown for standard shipping containers) */}
+      {engDocs.length > 0 && (
+        <div className="mb-10">
+          <div className="flex items-center gap-2 mb-1">
+            <Stamp className="w-5 h-5 text-outback-red" />
+            <h2 className="font-heading font-black text-base md:text-lg uppercase text-outback-charcoal">Stamped Plans &amp; Blueprints</h2>
+          </div>
+          <p className="text-sm text-muted-foreground mb-5 max-w-3xl">
+            Professionally generated, permit-ready documents — each PDF is uniquely produced from this product's specifications, dimensions, and floor layout.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {engDocs.map((d) => (
+              <DocCard key={d.key} doc={d} ctx={ctx} product={product} busy={busy} setBusy={setBusy} />
+            ))}
+          </div>
         </div>
-        <p className="text-sm text-muted-foreground mb-5 max-w-3xl">
-          Professionally generated, permit-ready documents — each PDF is uniquely produced from this product's specifications, dimensions, and floor layout.
-        </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {engDocs.map((d) => (
-            <DocCard key={d.key} doc={d} ctx={ctx} product={product} busy={busy} setBusy={setBusy} />
-          ))}
-        </div>
-      </div>
+      )}
 
       {/* Specifications */}
       <div className="mb-10">

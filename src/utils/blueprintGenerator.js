@@ -15,6 +15,7 @@ export function getBlueprints(product) {
   const kind = getProductKind(product);
   const list = [];
 
+  // Standard shipping containers do not require permit-ready blueprints.
   if (kind === 'home' || kind === 'office' || kind === 'custom') {
     const total = 7;
     list.push(floorPlan(product, dims, 1, total));
@@ -31,13 +32,6 @@ export function getBlueprints(product) {
     list.push(structuralDiagram(product, dims, 3, total));
     list.push(foundationPlan(product, dims, 4, total));
     list.push(elevationViews(product, dims, 5, total));
-  } else {
-    const total = 5;
-    list.push(floorPlan(product, dims, 1, total));
-    list.push(structuralDiagram(product, dims, 2, total));
-    list.push(foundationPlan(product, dims, 3, total));
-    list.push(elevationViews(product, dims, 4, total));
-    list.push(crossSection(product, dims, 5, total));
   }
   return list;
 }

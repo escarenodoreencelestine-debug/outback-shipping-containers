@@ -8,6 +8,9 @@ export default function EngineeringDownloads({ product, specGroups, warranty, de
   const ctx = { product, specGroups, warranty, description, sitePrep };
   const [busy, setBusy] = useState(null);
   const kind = getProductKind(product);
+  // Standard shipping containers do not require permit-ready blueprints or stamped plans.
+  if (kind === 'container') return null;
+
   const showStampedPlans = kind === 'home' || kind === 'office' || kind === 'custom';
 
   const docs = [
