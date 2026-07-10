@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { motion } from 'framer-motion';
 import ProductCard from '@/components/products/ProductCard';
+import { selectFeaturedProducts, selectBestSellers, selectNewArrivals } from '@/utils/merchandising';
 
 const TABS = [
   { key: 'featured', label: 'Featured' },
@@ -13,16 +14,27 @@ const TABS = [
 
 export default function FeaturedProducts() {
   const [activeTab, setActiveTab] = useState('featured');
-  const [products, setProducts] = useState([]);
+  const [allProducts, setAllProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Fetch all active products once — selection happens client-side
   useEffect(() => {
-    setLoading(true);
-    base44.entities.Product.filter({ status: 'active', [activeTab]: true }, '-created_date', 8)
-      .then(setProducts)
-      .catch(() => setProducts([]))
+    base44.entities.Product.filter({ status: 'active' }, '-created_date', 300)
+      .then(setAllProducts)
+      .catch(() => setAllProducts([]))
       .finally(() => setLoading(false));
-  }, [activeTab]);
+  }, []);
+
+  // Intelligently select products for the active tab.
+  // Manual admin flags take priority; daily rotation ensures variety.
+  const products = useMemo(() => {
+    if (!allProducts.length) return [];
+    switch (activeTab) {
+      case 'best_seller': return selectBestSellers(allProducts, 8);
+      case 'new_arrival': return selectNewArrivals(allProducts, 8);
+      default: return selectFeaturedProducts(allProducts, 8);
+    }
+  }, [allProducts, activeTab]);
 
   return (
     <section className="py-16 md:py-24 bg-white border-t-2 border-outback-charcoal/10">

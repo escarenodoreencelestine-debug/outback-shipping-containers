@@ -74,10 +74,17 @@ export default function Shop() {
   useEffect(() => {
     const catSlug = searchParams.get('category');
     if (catSlug) {
-      const catValue = FILTER_GROUPS[0].options.find(opt =>
-        opt.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') === catSlug
-      );
-      if (catValue) setFilters(prev => ({ ...prev, category: catValue }));
+      // Check all filter groups so homepage category links (including door
+      // types like "open-side") resolve to the correct filter.
+      for (const group of FILTER_GROUPS) {
+        const matchedValue = group.options.find(opt =>
+          opt.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') === catSlug
+        );
+        if (matchedValue) {
+          setFilters(prev => ({ ...prev, [group.key]: matchedValue }));
+          break;
+        }
+      }
     }
   }, [searchParams]);
 

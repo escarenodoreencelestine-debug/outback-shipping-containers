@@ -24,15 +24,15 @@ const CTA_IMAGE = 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c
 const DELIVERY_TRUCK_IMAGE = 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/2a769865f_generated_image.png';
 const STATS_BG_IMAGE = 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/9d50fcaa1_generated_image.png';
 
+// Manual fallback images for categories where auto-selected product images
+// are unavailable. Auto-selected product images always take priority.
 const CATEGORY_IMAGES = {
-  '20ft-containers': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/369dbed0f_generated_a544d17c.png',
-  '40ft-containers': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/141271bf7_generated_39935489.png',
+  'shipping-containers': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/141271bf7_generated_39935489.png',
   'container-offices': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/6e9790741_generated_54523d09.png',
   'container-homes': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/7bedb2958_generated_3de7fbe4.png',
-  'reefer': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/e626c3074_generated_4cef5cb8.png',
+  'refrigerated-containers': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/e626c3074_generated_4cef5cb8.png',
   'container-pools': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/5785fc133_generated_2b05b5f8.png',
   'open-side': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/9b4c0ead1_generated_70333b4a.png',
-  'high-cube': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/141271bf7_generated_39935489.png',
 };
 
 export default function Home() {
@@ -50,7 +50,7 @@ export default function Home() {
       <StatsSection bgImage={STATS_BG_IMAGE} />
       <TestimonialsSection />
       <TrustedBySection />
-      <ContainersInfoSection image={CATEGORY_IMAGES['40ft-containers']} />
+      <ContainersInfoSection image={CATEGORY_IMAGES['shipping-containers']} />
       <FAQSection />
       <CTASection bgImage={CTA_IMAGE} />
       <NewsletterSection />
