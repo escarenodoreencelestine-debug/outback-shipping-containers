@@ -40,39 +40,78 @@ export const FILTER_GROUPS = [
   },
 ];
 
-function matchCategory(product, value) {
+// Build a comprehensive text blob from ALL product fields for robust matching
+function productText(product) {
   const cat = (product.category || '').toLowerCase();
+  const name = (product.name || '').toLowerCase();
+  const type = (product.container_type || '').toLowerCase();
+  const desc = (product.description || '').toLowerCase();
+  const shortDesc = (product.short_description || '').toLowerCase();
+  const apps = (product.applications || []).join(' ').toLowerCase();
+  const features = (product.features || []).join(' ').toLowerCase();
+  const specs = product.specifications || {};
+  const specText = Object.values(specs).map(v => String(v).toLowerCase()).join(' ');
+  const sku = (product.sku || '').toLowerCase();
+  const cid = (product.container_id || '').toLowerCase();
+  return `${cat} ${name} ${type} ${desc} ${shortDesc} ${apps} ${features} ${specText} ${sku} ${cid}`;
+}
+
+function isSpecialContainerType(text) {
+  return text.includes('home') || text.includes('house') || text.includes('cabin') || text.includes('dwelling') ||
+         text.includes('office') || text.includes('canteen') || text.includes('workspace') ||
+         text.includes('pool') || text.includes('swim') ||
+         text.includes('reefer') || text.includes('refrig') ||
+         text.includes('custom') || text.includes('modular') ||
+         text.includes('flat pack') || text.includes('flat-pack') || text.includes('foldable') ||
+         text.includes('open top') || text.includes('tunnel');
+}
+
+function matchCategory(product, value) {
+  const text = productText(product);
   switch (value) {
     case 'Shipping Containers':
-      return cat.includes('shipping') || (cat.includes('container') && !cat.includes('home') && !cat.includes('office') && !cat.includes('pool') && !cat.includes('reefer') && !cat.includes('refrig') && !cat.includes('custom') && !cat.includes('flat') && !cat.includes('open top') && !cat.includes('tunnel'));
-    case 'Container Homes': return cat.includes('home');
-    case 'Container Offices': return cat.includes('office');
-    case 'Container Pools': return cat.includes('pool');
-    case 'Refrigerated Containers': return cat.includes('reefer') || cat.includes('refrig');
-    case 'Flat Pack Containers': return cat.includes('flat');
-    case 'Open Top Containers': return cat.includes('open top');
-    case 'Tunnel Containers': return cat.includes('tunnel');
-    case 'Double Door Containers': return cat.includes('double door');
-    case 'High Cube Containers': return cat.includes('high cube');
-    case 'Custom Containers': return cat.includes('custom');
+      return (text.includes('shipping') || text.includes('storage')) && !isSpecialContainerType(text);
+    case 'Container Homes':
+      return text.includes('home') || text.includes('house') || text.includes('cabin') || text.includes('dwelling') || text.includes('living');
+    case 'Container Offices':
+      return text.includes('office') || text.includes('canteen') || text.includes('workspace');
+    case 'Container Pools':
+      return text.includes('pool') || text.includes('swim');
+    case 'Refrigerated Containers':
+      return text.includes('reefer') || text.includes('refrig');
+    case 'Flat Pack Containers':
+      return text.includes('flat pack') || text.includes('flat-pack') || text.includes('foldable');
+    case 'Open Top Containers':
+      return text.includes('open top');
+    case 'Tunnel Containers':
+      return text.includes('tunnel');
+    case 'Double Door Containers':
+      return text.includes('double door');
+    case 'High Cube Containers':
+      return text.includes('high cube') || text.includes('9.5') || text.includes("9'5") || (product.container_type || '').toLowerCase().includes('hc');
+    case 'Custom Containers':
+      return text.includes('custom') || text.includes('modular');
     default: return true;
   }
 }
 
 function matchSize(product, value) {
+  const size = product.size || '';
+  const type = (product.container_type || '').toLowerCase();
+  const cat = (product.category || '').toLowerCase();
   if (value === '20FT Open Side') {
-    return product.size === '20FT' && (product.container_type || '').toLowerCase().includes('open side');
+    return size === '20FT' && (type.includes('open side') || cat.includes('open side'));
   }
   if (value === '40FT High Cube') {
-    return product.size === '40FT' && ((product.container_type || '').toLowerCase().includes('high cube') || (product.category || '').toLowerCase().includes('high cube'));
+    return size === '40FT' && (type.includes('high cube') || cat.includes('high cube') || type.includes('hc'));
   }
-  return product.size === value;
+  return size === value;
 }
 
 function matchCondition(product, value) {
   const cond = (product.condition || '').toLowerCase();
   switch (value) {
-    case 'New (One-Trip)': return cond === 'new' || cond.includes('new') || cond.includes('one-trip');
+    case 'New (One-Trip)': return cond === 'new' || cond.includes('new') || cond.includes('one-trip') || cond.includes('one trip');
     case 'Used': return cond === 'used' || cond.includes('used');
     case 'Cargo Worthy': return cond.includes('cargo') || cond.includes('refurbished');
     case 'Wind & Watertight': return cond.includes('wind') || cond.includes('watertight') || cond.includes('like new');
@@ -82,50 +121,52 @@ function matchCondition(product, value) {
 }
 
 function matchDoorType(product, value) {
-  const ct = (product.container_type || '').toLowerCase();
-  const specs = product.specifications || {};
-  const doorType = ((specs.door_type || '') + ' ' + (specs.doorType || '')).toLowerCase();
-  const features = (product.features || []).join(' ').toLowerCase();
-  const text = `${ct} ${doorType} ${features}`;
+  const text = productText(product);
   switch (value) {
-    case 'Standard End Door': return text.includes('standard') || text.includes('single end') || (!text.includes('double') && !text.includes('tunnel') && !text.includes('open side') && !text.includes('full side'));
-    case 'Double Doors': return text.includes('double');
-    case 'Tunnel (Both Ends)': return text.includes('tunnel');
-    case 'Open Side': return text.includes('open side');
-    case 'Full Side Access': return text.includes('full side');
+    case 'Standard End Door':
+      return text.includes('standard') || text.includes('single end') ||
+             (!text.includes('double') && !text.includes('tunnel') && !text.includes('open side') && !text.includes('full side') && !text.includes('roll'));
+    case 'Double Doors':
+      return text.includes('double door') || text.includes('double end');
+    case 'Tunnel (Both Ends)':
+      return text.includes('tunnel');
+    case 'Open Side':
+      return text.includes('open side') || text.includes('side door');
+    case 'Full Side Access':
+      return text.includes('full side') || text.includes('four side') || text.includes('4 side');
     default: return true;
   }
 }
 
 function matchInsulation(product, value) {
-  const specs = product.specifications || {};
-  const features = (product.features || []).join(' ').toLowerCase();
-  const insulation = ((specs.insulation || '') + ' ' + (specs.Insulation || '')).toLowerCase();
-  const text = `${insulation} ${features}`;
+  const text = productText(product);
   switch (value) {
-    case 'None': return text.includes('none') || text.includes('no insulation') || (!text.includes('foam') && !text.includes('polyurethane') && !text.includes('rock wool') && !text.includes('insulat'));
-    case 'Spray Foam': return text.includes('foam') || text.includes('spray');
-    case 'Polyurethane': return text.includes('polyurethane') || text.includes('poly');
-    case 'Rock Wool': return text.includes('rock wool') || text.includes('rock');
+    case 'None':
+      return text.includes('no insulation') || text.includes('none') ||
+             (!text.includes('foam') && !text.includes('polyurethane') && !text.includes('rock wool') && !text.includes('rockwool') && !text.includes('insulat'));
+    case 'Spray Foam':
+      return text.includes('spray foam') || text.includes('closed-cell') || text.includes('closed cell') || (text.includes('foam') && !text.includes('polyurethane'));
+    case 'Polyurethane':
+      return text.includes('polyurethane') || text.includes('poly foam') || text.includes('pu foam');
+    case 'Rock Wool':
+      return text.includes('rock wool') || text.includes('rockwool');
     default: return true;
   }
 }
 
 function matchIntendedUse(product, value) {
-  const apps = (product.applications || []).join(' ').toLowerCase();
-  const cat = (product.category || '').toLowerCase();
-  const text = `${apps} ${cat}`;
+  const text = productText(product);
   switch (value) {
-    case 'Storage': return text.includes('storage');
-    case 'Office': return text.includes('office');
-    case 'Home': return text.includes('home') || text.includes('living');
-    case 'Pool': return text.includes('pool');
-    case 'Retail': return text.includes('retail') || text.includes('shop');
-    case 'Restaurant': return text.includes('restaurant') || text.includes('food') || text.includes('cafe');
-    case 'Workshop': return text.includes('workshop');
-    case 'Tiny Home': return text.includes('tiny') || text.includes('cabin');
-    case 'Garage': return text.includes('garage') || text.includes('parking');
-    case 'Custom Project': return text.includes('custom');
+    case 'Storage': return text.includes('storage') || text.includes('warehouse');
+    case 'Office': return text.includes('office') || text.includes('workspace') || text.includes('canteen');
+    case 'Home': return text.includes('home') || text.includes('living') || text.includes('residential') || text.includes('dwelling');
+    case 'Pool': return text.includes('pool') || text.includes('swim');
+    case 'Retail': return text.includes('retail') || text.includes('shop') || text.includes('store');
+    case 'Restaurant': return text.includes('restaurant') || text.includes('food') || text.includes('cafe') || text.includes('kitchen') || text.includes('bar');
+    case 'Workshop': return text.includes('workshop') || text.includes('garage');
+    case 'Tiny Home': return text.includes('tiny') || text.includes('cabin') || text.includes('adu');
+    case 'Garage': return text.includes('garage') || text.includes('parking') || text.includes('vehicle');
+    case 'Custom Project': return text.includes('custom') || text.includes('modular') || text.includes('specialty');
     default: return true;
   }
 }
@@ -139,10 +180,32 @@ function matchAvailability(product, value) {
   }
 }
 
+const MATCH_FUNCTIONS = {
+  category: matchCategory,
+  size: matchSize,
+  condition: matchCondition,
+  doorType: matchDoorType,
+  insulation: matchInsulation,
+  intendedUse: matchIntendedUse,
+  availability: matchAvailability,
+};
+
+// Compute which filter options have at least one matching product.
+// Empty options are hidden from the filter panel.
+export function getAvailableFilterOptions(products) {
+  const available = {};
+  FILTER_GROUPS.forEach(group => {
+    available[group.key] = group.options.filter(opt =>
+      products.some(p => MATCH_FUNCTIONS[group.key](p, opt))
+    );
+  });
+  return available;
+}
+
 export function matchProduct(product, filters, priceRange, searchQuery) {
   if (searchQuery) {
     const q = searchQuery.toLowerCase().trim();
-    const searchText = `${product.name || ''} ${product.description || ''} ${product.short_description || ''} ${product.category || ''} ${product.sku || ''} ${product.container_type || ''} ${(product.features || []).join(' ')}`.toLowerCase();
+    const searchText = productText(product);
     if (!searchText.includes(q)) return false;
   }
   if (filters.category && !matchCategory(product, filters.category)) return false;
@@ -176,6 +239,7 @@ export default function ShopFilterPanel({
   searchQuery, setSearchQuery,
   filters, toggleFilter,
   priceRange, setPriceRange, priceBounds,
+  availableOptions,
 }) {
   return (
     <div className="space-y-5">
@@ -194,22 +258,26 @@ export default function ShopFilterPanel({
         </div>
       </div>
 
-      {/* Filter groups */}
-      {FILTER_GROUPS.map(group => (
-        <div key={group.key}>
-          <label className="font-heading font-bold text-[11px] uppercase tracking-widest text-outback-charcoal mb-2.5 block">
-            {group.label}
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <FilterButton active={!filters[group.key]} onClick={() => toggleFilter(group.key, '')}>ALL</FilterButton>
-            {group.options.map(opt => (
-              <FilterButton key={opt} active={filters[group.key] === opt} onClick={() => toggleFilter(group.key, opt)}>
-                {opt}
-              </FilterButton>
-            ))}
+      {/* Filter groups — hide groups and options with no matching products */}
+      {FILTER_GROUPS.map(group => {
+        const available = availableOptions?.[group.key] ?? group.options;
+        if (available.length === 0) return null;
+        return (
+          <div key={group.key}>
+            <label className="font-heading font-bold text-[11px] uppercase tracking-widest text-outback-charcoal mb-2.5 block">
+              {group.label}
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <FilterButton active={!filters[group.key]} onClick={() => toggleFilter(group.key, '')}>ALL</FilterButton>
+              {available.map(opt => (
+                <FilterButton key={opt} active={filters[group.key] === opt} onClick={() => toggleFilter(group.key, opt)}>
+                  {opt}
+                </FilterButton>
+              ))}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
 
       {/* Price Range */}
       <div>

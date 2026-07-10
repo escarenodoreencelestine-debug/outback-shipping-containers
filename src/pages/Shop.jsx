@@ -5,7 +5,53 @@ import { SlidersHorizontal, X, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ProductCard from '@/components/products/ProductCard';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import ShopFilterPanel, { FILTER_GROUPS, matchProduct } from '@/components/shop/ShopFilterPanel';
+import ShopFilterPanel, { FILTER_GROUPS, matchProduct, getAvailableFilterOptions } from '@/components/shop/ShopFilterPanel';
+import { getProductKind } from '@/utils/productIntelligence';
+
+// Deterministic daily seed — stable within the same calendar day, changes at midnight
+function getDailySeed() {
+  const d = new Date();
+  return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+}
+
+function seededShuffle(arr, seed) {
+  const result = [...arr];
+  let s = seed;
+  for (let i = result.length - 1; i > 0; i--) {
+    s = (s * 9301 + 49297) % 233280;
+    const j = Math.floor((s / 233280) * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+// Interleave products by kind so the shop feels mixed and balanced.
+// Featured / best-seller / new-arrival products get slight priority within
+// their kind group, but the overall order remains varied.
+function dailyShuffle(products) {
+  const seed = getDailySeed();
+  const groups = {};
+  products.forEach(p => {
+    const kind = getProductKind(p);
+    if (!groups[kind]) groups[kind] = [];
+    groups[kind].push(p);
+  });
+  Object.keys(groups).forEach((k, idx) => {
+    const arr = groups[k];
+    const priority = arr.filter(p => p.featured || p.best_seller || p.new_arrival);
+    const regular = arr.filter(p => !p.featured && !p.best_seller && !p.new_arrival);
+    groups[k] = [...seededShuffle(priority, seed + idx * 100), ...seededShuffle(regular, seed + idx * 100 + 50)];
+  });
+  const groupKeys = Object.keys(groups);
+  const result = [];
+  const maxLen = Math.max(...groupKeys.map(k => groups[k].length));
+  for (let i = 0; i < maxLen; i++) {
+    for (const k of groupKeys) {
+      if (i < groups[k].length) result.push(groups[k][i]);
+    }
+  }
+  return result;
+}
 
 export default function Shop() {
   const [searchParams] = useSearchParams();
@@ -13,7 +59,7 @@ export default function Shop() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
   const [filters, setFilters] = useState({});
-  const [sortBy, setSortBy] = useState('featured');
+  const [sortBy, setSortBy] = useState('recommended');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [priceRange, setPriceRange] = useState([0, 50000]);
 
@@ -54,8 +100,10 @@ export default function Shop() {
     setFilters({});
     setSearchQuery('');
     setPriceRange(priceBounds);
-    setSortBy('featured');
+    setSortBy('recommended');
   };
+
+  const availableOptions = useMemo(() => getAvailableFilterOptions(products), [products]);
 
   const filtered = useMemo(() => {
     let result = products.filter(p => matchProduct(p, filters, priceRange, searchQuery));
@@ -64,7 +112,8 @@ export default function Shop() {
       case 'price-desc': result.sort((a, b) => (b.sale_price || b.price) - (a.sale_price || a.price)); break;
       case 'newest': result.sort((a, b) => new Date(b.created_date) - new Date(a.created_date)); break;
       case 'best-sellers': result.sort((a, b) => (b.best_seller ? 1 : 0) - (a.best_seller ? 1 : 0)); break;
-      default: result.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
+      case 'featured': result.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0)); break;
+      default: result = dailyShuffle(result);
     }
     return result;
   }, [products, filters, priceRange, searchQuery, sortBy]);
@@ -138,7 +187,8 @@ export default function Shop() {
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="featured">Featured</SelectItem>
+                  <SelectItem value="recommended">Recommended</SelectItem>
+<SelectItem value="featured">Featured</SelectItem>
                   <SelectItem value="newest">Newest</SelectItem>
                   <SelectItem value="best-sellers">Best Sellers</SelectItem>
                   <SelectItem value="price-asc">Price: Low-High</SelectItem>
@@ -158,7 +208,8 @@ export default function Shop() {
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="featured">Featured</SelectItem>
+                <SelectItem value="recommended">Recommended</SelectItem>
+<SelectItem value="featured">Featured</SelectItem>
                 <SelectItem value="newest">Newest</SelectItem>
                 <SelectItem value="best-sellers">Best Sellers</SelectItem>
                 <SelectItem value="price-asc">Price: Low-High</SelectItem>
@@ -178,6 +229,7 @@ export default function Shop() {
             priceRange={priceRange}
             setPriceRange={setPriceRange}
             priceBounds={priceBounds}
+            availableOptions={availableOptions}
           />
         </div>
 
@@ -275,6 +327,7 @@ export default function Shop() {
                   priceRange={priceRange}
                   setPriceRange={setPriceRange}
                   priceBounds={priceBounds}
+                  availableOptions={availableOptions}
                 />
               </div>
               <div className="shrink-0 px-5 py-4 border-t-2 border-outback-charcoal/10 bg-white flex gap-3">
