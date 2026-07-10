@@ -1,6 +1,7 @@
 import React from 'react';
 import { Search } from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
+import { getProductKind } from '@/utils/productKind';
 
 export const FILTER_GROUPS = [
   {
@@ -68,15 +69,16 @@ function isSpecialContainerType(text) {
 
 function matchCategory(product, value) {
   const text = productText(product);
+  const kind = getProductKind(product);
   switch (value) {
     case 'Shipping Containers':
-      return (text.includes('shipping') || text.includes('storage')) && !isSpecialContainerType(text);
+      return kind === 'container' && !isSpecialContainerType(text);
     case 'Container Homes':
-      return text.includes('home') || text.includes('house') || text.includes('cabin') || text.includes('dwelling') || text.includes('living');
+      return kind === 'home';
     case 'Container Offices':
-      return text.includes('office') || text.includes('canteen') || text.includes('workspace');
+      return kind === 'office';
     case 'Container Pools':
-      return text.includes('pool') || text.includes('swim');
+      return kind === 'pool';
     case 'Refrigerated Containers':
       return text.includes('reefer') || text.includes('refrig');
     case 'Flat Pack Containers':
@@ -90,7 +92,7 @@ function matchCategory(product, value) {
     case 'High Cube Containers':
       return text.includes('high cube') || text.includes('9.5') || text.includes("9'5") || (product.container_type || '').toLowerCase().includes('hc');
     case 'Custom Containers':
-      return text.includes('custom') || text.includes('modular');
+      return kind === 'custom';
     default: return true;
   }
 }
@@ -156,11 +158,12 @@ function matchInsulation(product, value) {
 
 function matchIntendedUse(product, value) {
   const text = productText(product);
+  const kind = getProductKind(product);
   switch (value) {
     case 'Storage': return text.includes('storage') || text.includes('warehouse');
-    case 'Office': return text.includes('office') || text.includes('workspace') || text.includes('canteen');
-    case 'Home': return text.includes('home') || text.includes('living') || text.includes('residential') || text.includes('dwelling');
-    case 'Pool': return text.includes('pool') || text.includes('swim');
+    case 'Office': return kind === 'office' || text.includes('workspace') || text.includes('canteen');
+    case 'Home': return kind === 'home';
+    case 'Pool': return kind === 'pool';
     case 'Retail': return text.includes('retail') || text.includes('shop') || text.includes('store');
     case 'Restaurant': return text.includes('restaurant') || text.includes('food') || text.includes('cafe') || text.includes('kitchen') || text.includes('bar');
     case 'Workshop': return text.includes('workshop') || text.includes('garage');

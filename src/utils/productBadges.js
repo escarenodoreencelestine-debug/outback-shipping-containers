@@ -1,8 +1,17 @@
+import { getProductKind } from '@/utils/productKind';
+
 export const BADGE_STYLES = {
   red: 'bg-outback-red text-white',
   dark: 'bg-outback-charcoal text-white',
   light: 'bg-white/90 text-outback-charcoal',
   yellow: 'bg-[#FFD500] text-black',
+};
+
+const KIND_BADGES = {
+  home: { label: 'Container Home', style: 'yellow' },
+  office: { label: 'Container Office', style: 'yellow' },
+  pool: { label: 'Pool', style: 'yellow' },
+  custom: { label: 'Custom Build', style: 'yellow' },
 };
 
 export function getProductBadges(product) {
@@ -41,11 +50,9 @@ export function getProductBadges(product) {
   if (text.includes('flat rack') || text.includes('flat pack')) badges.push({ label: 'Flat Rack', style: 'yellow' });
   if (text.includes('tunnel')) badges.push({ label: 'Tunnel', style: 'yellow' });
 
-  // 5. Category
-  if (text.includes('home')) badges.push({ label: 'Container Home', style: 'yellow' });
-  if (text.includes('office')) badges.push({ label: 'Container Office', style: 'yellow' });
-  if (text.includes('pool')) badges.push({ label: 'Pool', style: 'yellow' });
-  if (text.includes('custom')) badges.push({ label: 'Custom Build', style: 'yellow' });
+  // 5. Category — single badge based on getProductKind (not keyword matching)
+  const kind = getProductKind(product);
+  if (KIND_BADGES[kind]) badges.push(KIND_BADGES[kind]);
 
   // 6. Stock / availability
   const stock = product.stock_quantity || 0;

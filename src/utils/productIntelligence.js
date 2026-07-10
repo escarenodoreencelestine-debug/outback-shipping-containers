@@ -1,16 +1,10 @@
 import { getContainerSpecs, STANDARD_SPECS, CONDITION_INFO } from '@/utils/containerSpecs';
 import { getProductBadges } from '@/utils/productBadges';
+import { getProductKind } from '@/utils/productKind';
 
 const SITE_URL = 'https://outbackshippingcontainers.com';
 
-export function getProductKind(product) {
-  const text = [product.name, product.category, product.container_type, ...(product.features || [])].join(' ').toLowerCase();
-  if (text.includes('home') || text.includes('house') || text.includes('dwelling') || text.includes('cabin')) return 'home';
-  if (text.includes('office')) return 'office';
-  if (text.includes('pool') || text.includes('swim')) return 'pool';
-  if (text.includes('custom') || text.includes('modular') || text.includes('build-out') || text.includes('buildout')) return 'custom';
-  return 'container';
-}
+export { getProductKind };
 
 export function isContainerHome(product) {
   return getProductKind(product) === 'home';
