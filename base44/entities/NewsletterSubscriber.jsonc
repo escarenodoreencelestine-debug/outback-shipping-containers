@@ -8,6 +8,27 @@
     "subscribed": {
       "type": "boolean",
       "default": true
+    },
+    "container_preferences": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "AI-generated container preferences (use case, sizes, types, budget, personalized message)"
+    },
+    "welcome_email_sent": {
+      "type": "boolean",
+      "default": false
+    },
+    "welcome_email_sent_date": {
+      "type": "string",
+      "description": "ISO timestamp of welcome email send"
+    },
+    "coupon_code": {
+      "type": "string",
+      "description": "Unique coupon code assigned to this subscriber"
+    },
+    "coupon_sent_date": {
+      "type": "string",
+      "description": "ISO timestamp of coupon email send (or purchase-confirmed skip)"
     }
   },
   "required": [

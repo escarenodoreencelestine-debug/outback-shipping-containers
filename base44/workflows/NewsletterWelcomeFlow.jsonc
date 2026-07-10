@@ -1,0 +1,95 @@
+{
+  "description": "When a new subscriber joins: AI gathers their container preferences, wait 24h, send a personalized welcome email, wait 7 days, and if they haven't purchased, automatically send a unique 10% off coupon.",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "newsletter_welcome_flow",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "enrich_preferences": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "enrichSubscriberPreferences",
+            "args": {
+              "subscriber_id": "${ .trigger.entity_id }",
+              "workflow_trigger": true
+            }
+          },
+          "then": "wait_24h",
+          "x-base44": {
+            "title": "Gather Container Preferences",
+            "description": "AI analyzes subscriber"
+          }
+        }
+      },
+      {
+        "wait_24h": {
+          "wait": "PT24H",
+          "then": "send_welcome",
+          "x-base44": {
+            "title": "Wait 24 Hours",
+            "description": "Before welcome email"
+          }
+        }
+      },
+      {
+        "send_welcome": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "sendWelcomeEmail",
+            "args": {
+              "subscriber_id": "${ .trigger.entity_id }",
+              "workflow_trigger": true
+            }
+          },
+          "then": "wait_7d",
+          "x-base44": {
+            "title": "Send Welcome Email",
+            "description": "Personalized with preferences"
+          }
+        }
+      },
+      {
+        "wait_7d": {
+          "wait": "P7D",
+          "then": "send_coupon",
+          "x-base44": {
+            "title": "Wait 7 Days",
+            "description": "Check purchase status"
+          }
+        }
+      },
+      {
+        "send_coupon": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "sendSubscriberCoupon",
+            "args": {
+              "subscriber_id": "${ .trigger.entity_id }",
+              "workflow_trigger": true
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Send Coupon If No Purchase",
+            "description": "10% off if no orders"
+          }
+        }
+      }
+    ]
+  },
+  "name": "Newsletter Welcome & Coupon Flow",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create"
+      ],
+      "entity_name": "NewsletterSubscriber"
+    }
+  }
+}
