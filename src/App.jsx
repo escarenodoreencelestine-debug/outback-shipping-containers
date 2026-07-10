@@ -48,6 +48,7 @@ import AdminBrochures from '@/pages/admin/AdminBrochures';
 import AdminInvoices from '@/pages/admin/AdminInvoices';
 import AdminProposals from '@/pages/admin/AdminProposals';
 import AdminCompanyProfiles from '@/pages/admin/AdminCompanyProfiles';
+import AdminAssistant from '@/pages/admin/AdminAssistant';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -125,6 +126,7 @@ const AuthenticatedApp = () => {
         <Route path="invoices" element={<AdminInvoices />} />
         <Route path="proposals" element={<AdminProposals />} />
         <Route path="company-profiles" element={<AdminCompanyProfiles />} />
+        <Route path="assistant" element={<AdminAssistant />} />
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>

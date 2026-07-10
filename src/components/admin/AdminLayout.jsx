@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, ShoppingCart, Star, FileText, HelpCircle, Ticket, FolderTree, Mail, Users, Menu, X, ArrowLeft, LogOut, Search, Landmark, Receipt, Building2, BookOpen, FileSignature, Boxes, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingCart, Star, FileText, HelpCircle, Ticket, FolderTree, Mail, Users, Menu, X, ArrowLeft, LogOut, Search, Landmark, Receipt, Building2, BookOpen, FileSignature, Boxes, ShieldCheck, Bot } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 
 const NAV = [
   { label: 'Dashboard', path: '/admin', icon: LayoutDashboard, exact: true },
+  { label: 'AI Assistant', path: '/admin/assistant', icon: Bot },
   { label: 'Site Audit', path: '/admin/audit', icon: ShieldCheck },
   { label: 'Products', path: '/admin/products', icon: Package },
   { label: 'Inventory', path: '/admin/inventory', icon: Boxes },
