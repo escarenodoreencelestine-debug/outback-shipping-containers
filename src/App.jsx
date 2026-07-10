@@ -44,6 +44,7 @@ import AdminFinderSubmissions from '@/pages/admin/AdminFinderSubmissions';
 import AdminQuotes from '@/pages/admin/AdminQuotes';
 import AdminBrochures from '@/pages/admin/AdminBrochures';
 import AdminInvoices from '@/pages/admin/AdminInvoices';
+import AdminProposals from '@/pages/admin/AdminProposals';
 import AdminCompanyProfiles from '@/pages/admin/AdminCompanyProfiles';
 
 const AuthenticatedApp = () => {
@@ -118,6 +119,7 @@ const AuthenticatedApp = () => {
         <Route path="quotes" element={<AdminQuotes />} />
         <Route path="brochures" element={<AdminBrochures />} />
         <Route path="invoices" element={<AdminInvoices />} />
+        <Route path="proposals" element={<AdminProposals />} />
         <Route path="company-profiles" element={<AdminCompanyProfiles />} />
       </Route>
       <Route path="*" element={<PageNotFound />} />

@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Receipt, Download, Loader2, Mail, Eye, Copy, Building2, ChevronRight, Plus, Trash2, X } from 'lucide-react';
+import { Receipt, Download, Loader2, Mail, Eye, Copy, Building2, ChevronRight, Plus, Trash2, X, Sparkles } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
 import { triggerFileDownload } from '@/utils/fileDownload';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import OrderLineItemSearch from '@/components/admin/OrderLineItemSearch';
+import ConversationUpload from '@/components/admin/ConversationUpload';
+import QuoteProductSearch from '@/components/admin/QuoteProductSearch';
+import { INVOICE_ANALYSIS_SCHEMA, buildInvoiceAnalysisPrompt } from '@/utils/documentAnalysis';
 
 const BRAND_LABELS = { outback: 'Outback Shipping Containers', leaselane: 'Lease Lane Containers' };
 const BRAND_BADGE = { outback: 'bg-outback-red', leaselane: 'bg-[#E20B13]' };
@@ -30,6 +33,10 @@ export default function AdminInvoices() {
     items: [{ name: '', quantity: 1, price: 0 }],
     shipping_cost: 0, tax: 0, notes: '',
   });
+  const [conversationFiles, setConversationFiles] = useState([]);
+  const [aiProduct, setAiProduct] = useState(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [showAiBuilder, setShowAiBuilder] = useState(false);
 
   useEffect(() => {
     base44.entities.Order.filter({}, '-created_date', 100)
@@ -96,6 +103,59 @@ export default function AdminInvoices() {
 
   const resetNewOrder = () => {
     setNewOrder({ customer_name: '', customer_email: '', customer_phone: '', items: [{ name: '', quantity: 1, price: 0 }], shipping_cost: 0, tax: 0, notes: '' });
+  };
+
+  const analyzeAndCreateOrder = async () => {
+    if (conversationFiles.length === 0) {
+      toast({ title: 'Upload conversation files first', variant: 'destructive' });
+      return;
+    }
+    setAnalyzing(true);
+    try {
+      const signedUrls = [];
+      for (const file of conversationFiles) {
+        const res = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: file.uri });
+        signedUrls.push(res.signed_url);
+      }
+      const llmRes = await base44.integrations.Core.InvokeLLM({
+        prompt: buildInvoiceAnalysisPrompt(aiProduct, { company_name: BRAND_LABELS[brandKey] }),
+        file_urls: signedUrls,
+        response_json_schema: INVOICE_ANALYSIS_SCHEMA,
+        model: 'claude_sonnet_4_6',
+      });
+      const ci = llmRes.client_info || {};
+      const items = (llmRes.line_items || []).map(i => ({
+        name: i.name || 'Item',
+        quantity: Number(i.quantity) || 1,
+        price: Number(i.price) || 0,
+      }));
+      const orderNum = 'OSC-' + Date.now().toString().slice(-6);
+      const created = await base44.entities.Order.create({
+        order_number: orderNum,
+        customer_name: ci.name || 'Client',
+        customer_email: ci.email || '',
+        customer_phone: ci.phone || '',
+        items: items.length ? items : [{ name: aiProduct?.name || 'Item', quantity: 1, price: aiProduct?.sale_price || aiProduct?.price || 0 }],
+        subtotal: (items.length ? items : [{ name: aiProduct?.name || 'Item', quantity: 1, price: aiProduct?.sale_price || aiProduct?.price || 0 }]).reduce((s, i) => s + (i.price * i.quantity), 0),
+        shipping_cost: Number(llmRes.shipping_cost) || 0,
+        tax: Number(llmRes.tax) || 0,
+        total: Number(llmRes.total) || (items.reduce((s, i) => s + (i.price * i.quantity), 0) + (Number(llmRes.shipping_cost) || 0) + (Number(llmRes.tax) || 0)),
+        status: 'pending',
+        payment_status: 'pending',
+        payment_method: 'invoice',
+        notes: llmRes.notes || '',
+      });
+      setOrders(prev => [created, ...prev]);
+      setSelected(created);
+      setResult(null);
+      setShowAiBuilder(false);
+      setConversationFiles([]);
+      setAiProduct(null);
+      toast({ title: 'Order created from chat analysis', description: orderNum + ' — ready to invoice' });
+    } catch (e) {
+      toast({ title: 'Analysis failed', description: e.message, variant: 'destructive' });
+    }
+    setAnalyzing(false);
   };
 
   const createOrder = async () => {
@@ -230,6 +290,42 @@ export default function AdminInvoices() {
               />
             </div>
             {payField('notification_email', 'Notification Email', 'email')}
+          </div>
+        )}
+      </div>
+
+      {/* AI-Assisted Order Builder */}
+      <div className="bg-white border-2 border-outback-red/30 p-5">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-outback-red" />
+            <h3 className="font-heading font-black text-base uppercase text-outback-charcoal">AI-Assisted Order Builder</h3>
+          </div>
+          <button onClick={() => setShowAiBuilder(!showAiBuilder)} className="h-9 px-4 bg-white border-2 border-outback-charcoal/15 hover:border-outback-red text-outback-charcoal font-heading font-bold uppercase text-[10px] tracking-wider transition-colors">
+            {showAiBuilder ? 'Hide' : 'Open Builder'}
+          </button>
+        </div>
+        {showAiBuilder && (
+          <div className="space-y-4">
+            <p className="text-xs text-muted-foreground">Upload client conversation screenshots. The AI will extract the client's details, requested items, pricing, and delivery info — then automatically create an order ready for invoicing.</p>
+            <div>
+              <label className="block text-xs font-bold uppercase text-muted-foreground mb-2">Optional — Select Product (guides AI)</label>
+              <QuoteProductSearch onSelect={setAiProduct} />
+              {aiProduct && (
+                <div className="mt-2 flex gap-3 bg-outback-concrete p-3">
+                  {aiProduct.images?.[0] && <img src={aiProduct.images[0]} alt="" className="w-12 h-12 object-cover shrink-0" />}
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-outback-charcoal truncate">{aiProduct.name}</div>
+                    <div className="text-xs text-outback-red font-bold">${(aiProduct.sale_price || aiProduct.price || 0).toLocaleString()}</div>
+                  </div>
+                  <button onClick={() => setAiProduct(null)} className="text-red-500 text-xs">✕</button>
+                </div>
+              )}
+            </div>
+            <ConversationUpload files={conversationFiles} onFilesChange={setConversationFiles} />
+            <button onClick={analyzeAndCreateOrder} disabled={analyzing || conversationFiles.length === 0} className="w-full h-12 bg-outback-red hover:bg-red-700 disabled:opacity-40 text-white font-heading font-bold uppercase text-xs tracking-wider flex items-center justify-center gap-2 transition-colors">
+              {analyzing ? <><Loader2 className="w-4 h-4 animate-spin" /> Analyzing &amp; Creating Order...</> : <><Sparkles className="w-4 h-4" /> Analyze Chat &amp; Create Order</>}
+            </button>
           </div>
         )}
       </div>
