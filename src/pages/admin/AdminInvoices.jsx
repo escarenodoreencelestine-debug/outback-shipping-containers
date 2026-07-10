@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
 import { triggerFileDownload } from '@/utils/fileDownload';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
+import OrderLineItemSearch from '@/components/admin/OrderLineItemSearch';
 
 const BRAND_LABELS = { outback: 'Outback Shipping Containers', leaselane: 'Lease Lane Containers' };
 const BRAND_BADGE = { outback: 'bg-outback-red', leaselane: 'bg-[#E20B13]' };
@@ -386,7 +387,13 @@ export default function AdminInvoices() {
                 <div className="space-y-2">
                   {newOrder.items.map((item, idx) => (
                     <div key={idx} className="flex items-start gap-2">
-                      <input value={item.name} onChange={e => updateItem(idx, 'name', e.target.value)} placeholder="Item name" className="flex-1 h-10 px-3 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none" />
+                      <OrderLineItemSearch
+                        onSelect={(product) => {
+                          updateItem(idx, 'name', product.name);
+                          updateItem(idx, 'price', product.sale_price || product.price || 0);
+                        }}
+                        onClear={() => updateItem(idx, 'name', '')}
+                      />
                       <input type="number" min="1" value={item.quantity} onChange={e => updateItem(idx, 'quantity', e.target.value)} placeholder="Qty" className="w-20 h-10 px-2 border border-outback-charcoal/15 rounded-none text-sm text-center focus:border-outback-red focus:outline-none" />
                       <input type="number" min="0" value={item.price} onChange={e => updateItem(idx, 'price', e.target.value)} placeholder="Price" className="w-28 h-10 px-2 border border-outback-charcoal/15 rounded-none text-sm text-right focus:border-outback-red focus:outline-none" />
                       <div className="w-28 h-10 flex items-center justify-end pr-3 font-mono font-semibold text-sm text-outback-charcoal border border-transparent">${newItemTotal(item).toLocaleString()}</div>
