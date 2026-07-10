@@ -5,6 +5,7 @@ import { applyBlueprintTheme } from '@/utils/blueprint/blueprintTheme';
 import { downloadFullBlueprintSetPdf } from '@/utils/blueprint/fullSetPdf';
 import { getContainerId } from '@/utils/productIdentity';
 import BlueprintCard from '@/components/products/tabs/BlueprintCard';
+import CrossSectionSection from '@/components/products/tabs/CrossSectionSection';
 
 export default function BlueprintsTab({ product }) {
   const rawBlueprints = getBlueprints(product);
@@ -83,6 +84,9 @@ export default function BlueprintsTab({ product }) {
           />
         ))}
       </div>
+
+      {/* Cross-Section Structural Diagrams */}
+      <CrossSectionSection product={product} />
 
       {/* Footer disclaimer */}
       <div className="flex items-start gap-3 mt-6 pt-6 border-t-2 border-outback-charcoal/10">

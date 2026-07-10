@@ -8,8 +8,8 @@
    revision numbering, and classification markings.
    ============================================================ */
 
-const PAGE_W = 2460; // 820 * 3 (matches SVG aspect)
-const PAGE_H = 1740; // 580 * 3
+const PAGE_W = 1640; // 820 * 2 (reduced for reliability)
+const PAGE_H = 1160; // 580 * 2
 
 // --- Brand / blueprint colors ---
 const BLUE = [11, 74, 140];
@@ -30,28 +30,46 @@ async function renderSvgToPng(svgString) {
   const doc = parser.parseFromString(svgString, 'image/svg+xml');
   const svgEl = doc.documentElement;
 
+  // Guard against parser errors
+  if (!svgEl || svgEl.tagName.toLowerCase() !== 'svg') {
+    throw new Error('Invalid SVG document');
+  }
+
+  // Ensure explicit dimensions so the Image loads at a known size
+  if (!svgEl.getAttribute('width')) svgEl.setAttribute('width', '820');
+  if (!svgEl.getAttribute('height')) svgEl.setAttribute('height', '580');
+
   const xml = new XMLSerializer().serializeToString(svgEl);
-  const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+
+  // Blob URL is more reliable than data URL for large SVGs
+  const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
 
   const img = new Image();
   img.crossOrigin = 'anonymous';
-  await new Promise((resolve, reject) => {
-    img.onload = () => resolve();
-    img.onerror = reject;
-    img.src = svgDataUrl;
-  });
 
-  const scale = 3;
-  const w = 820;
-  const h = 580;
-  const canvas = document.createElement('canvas');
-  canvas.width = w * scale;
-  canvas.height = h * scale;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#0B4A8C';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/png');
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('SVG load timeout')), 8000);
+      img.onload = () => { clearTimeout(timer); resolve(); };
+      img.onerror = () => { clearTimeout(timer); reject(new Error('SVG render failed')); };
+      img.src = url;
+    });
+
+    const scale = 2;
+    const w = 820;
+    const h = 580;
+    const canvas = document.createElement('canvas');
+    canvas.width = w * scale;
+    canvas.height = h * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0B4A8C';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 // ── shared drawing helpers ──
@@ -510,8 +528,21 @@ export async function downloadFullBlueprintSetPdf(blueprints, product, container
   // Pages 2–N: Blueprint sheets
   for (let i = 0; i < blueprints.length; i++) {
     pdf.addPage();
-    const png = await renderSvgToPng(blueprints[i].svg);
-    pdf.addImage(png, 'PNG', 0, 0, PAGE_W, PAGE_H);
+    try {
+      const png = await renderSvgToPng(blueprints[i].svg);
+      pdf.addImage(png, 'PNG', 0, 0, PAGE_W, PAGE_H, undefined, 'FAST');
+    } catch (err) {
+      // Fallback: if SVG rendering fails, draw a placeholder on this page
+      setText(pdf, CHARCOAL);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(20);
+      pdf.text('Diagram Preview Unavailable', PAGE_W / 2, PAGE_H / 2 - 10, { align: 'center' });
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(12);
+      setText(pdf, MUTED);
+      const msg = pdf.splitTextToSize((blueprints[i].title || 'Sheet ' + (i + 1)) + ' — use individual download for this sheet.', 600);
+      msg.forEach((line, idx) => pdf.text(line, PAGE_W / 2, PAGE_H / 2 + 20 + idx * 16, { align: 'center' }));
+    }
     drawSheetTitleBlock(pdf, blueprints[i], i + 1, totalSheets, containerId);
     pageFooter(pdf, i + 2, totalPages, containerId, rev);
   }
