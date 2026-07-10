@@ -8,6 +8,7 @@ import OrderLineItemSearch from '@/components/admin/OrderLineItemSearch';
 import ConversationUpload from '@/components/admin/ConversationUpload';
 import QuoteProductSearch from '@/components/admin/QuoteProductSearch';
 import { INVOICE_ANALYSIS_SCHEMA, buildInvoiceAnalysisPrompt } from '@/utils/documentAnalysis';
+import DocumentHistoryLog from '@/components/admin/DocumentHistoryLog';
 
 const BRAND_LABELS = { outback: 'Outback Shipping Containers', leaselane: 'Lease Lane Containers' };
 const BRAND_BADGE = { outback: 'bg-outback-red', leaselane: 'bg-[#E20B13]' };
@@ -37,6 +38,7 @@ export default function AdminInvoices() {
   const [aiProduct, setAiProduct] = useState(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [showAiBuilder, setShowAiBuilder] = useState(false);
+  const [historyKey, setHistoryKey] = useState(0);
 
   useEffect(() => {
     base44.entities.Order.filter({}, '-created_date', 100)
@@ -216,6 +218,7 @@ export default function AdminInvoices() {
       const data = res.data || res;
       if (data.error) throw new Error(data.error);
       setResult(data);
+      setHistoryKey(k => k + 1);
       if (sendEmail) {
         toast({ title: 'Invoice generated & emailed', description: `Sent to ${email}` });
         setEmailModal(false);
@@ -534,6 +537,9 @@ export default function AdminInvoices() {
           </div>
         </div>
       )}
+
+      {/* History log */}
+      <DocumentHistoryLog documentType="invoice" refreshKey={historyKey} />
     </div>
   );
 }

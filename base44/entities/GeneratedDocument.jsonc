@@ -1,0 +1,77 @@
+{
+  "name": "GeneratedDocument",
+  "type": "object",
+  "properties": {
+    "document_type": {
+      "type": "string",
+      "enum": [
+        "proposal",
+        "invoice"
+      ],
+      "description": "Type of generated document"
+    },
+    "document_number": {
+      "type": "string",
+      "description": "Unique document number (e.g. OSC-PROP-123456 or OSC-INV-123456)"
+    },
+    "brand_key": {
+      "type": "string",
+      "enum": [
+        "outback",
+        "leaselane"
+      ]
+    },
+    "client_name": {
+      "type": "string"
+    },
+    "client_email": {
+      "type": "string"
+    },
+    "client_phone": {
+      "type": "string"
+    },
+    "product_name": {
+      "type": "string"
+    },
+    "total": {
+      "type": "number",
+      "default": 0
+    },
+    "pdf_url": {
+      "type": "string",
+      "description": "URL to the generated PDF file"
+    },
+    "related_order_id": {
+      "type": "string",
+      "description": "For invoices - the associated order ID"
+    },
+    "emailed": {
+      "type": "boolean",
+      "default": false
+    },
+    "email_sent_date": {
+      "type": "string",
+      "description": "ISO timestamp of last email send"
+    },
+    "email_subject": {
+      "type": "string",
+      "description": "Stored email subject for resend"
+    },
+    "email_body": {
+      "type": "string",
+      "description": "Stored email HTML body for resend"
+    },
+    "created_by_name": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "document_type",
+    "document_number",
+    "brand_key",
+    "pdf_url"
+  ]
+}

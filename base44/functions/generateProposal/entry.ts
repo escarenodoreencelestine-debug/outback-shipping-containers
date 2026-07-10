@@ -14,28 +14,77 @@ const WHITE = [255, 255, 255];
 
 function header(doc, company, brandKey, proposalNum) {
   const c = getBrandColors(brandKey);
-  doc.setFillColor(...c.CHARCOAL); doc.rect(0, 0, 210, 36, 'F');
-  doc.setFillColor(...c.RED); doc.rect(0, 0, 210, 4, 'F');
-  doc.setFillColor(...c.YELLOW); doc.rect(0, 4, 80, 1.5, 'F');
-  doc.setFillColor(...c.RED); doc.rect(14, 10, 14, 14, 'F');
-  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
-  doc.text(company.logo_text || (brandKey === 'leaselane' ? 'LL' : 'OC'), 21, 19, { align: 'center' });
-  doc.setFontSize(brandKey === 'leaselane' ? 13 : 15);
-  doc.text((company.company_name || (brandKey === 'leaselane' ? 'LEASE LANE CONTAINERS LLC' : 'OUTBACK SHIPPING CONTAINERS LLC')).toUpperCase(), 32, 16);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(180, 180, 180);
-  doc.text(company.address || '', 32, 21);
-  doc.text((company.phone || '') + '  |  ' + (company.email || ''), 32, 25);
-  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
-  doc.text('PROPOSAL', 196, 16, { align: 'right' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(180, 180, 180);
-  doc.text('Proposal #: ' + proposalNum, 196, 22, { align: 'right' });
+  const isLL = brandKey === 'leaselane';
+  const logoText = company.logo_text || (isLL ? 'LL' : 'OC');
+  const companyName = (company.company_name || (isLL ? 'Lease Lane Containers LLC' : 'Outback Shipping Containers LLC')).toUpperCase();
+  const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+
+  // Top red accent stripe
+  doc.setFillColor(...c.RED); doc.rect(0, 0, 210, 3, 'F');
+  // Main charcoal header band
+  doc.setFillColor(...c.CHARCOAL); doc.rect(0, 3, 210, 36, 'F');
+
+  // Logo block with yellow border accent
+  doc.setFillColor(...c.RED); doc.rect(16, 11, 18, 18, 'F');
+  doc.setDrawColor(...c.YELLOW); doc.setLineWidth(0.6); doc.rect(16.5, 11.5, 17, 17);
+  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
+  doc.text(logoText, 25, 23, { align: 'center' });
+
+  // Company name
+  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(isLL ? 12 : 13);
+  doc.text(companyName, 40, 17);
+  // Contact info under company name
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(165, 165, 165);
+  if (company.address) doc.text(company.address, 40, 22);
+  const contactParts = [company.phone, company.email, company.website].filter(Boolean);
+  if (contactParts.length) doc.text(contactParts.join('   |   '), 40, 26);
+
+  // Right side - PROPOSAL label
+  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
+  doc.text('PROPOSAL', 194, 17, { align: 'right' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(165, 165, 165);
+  doc.text('No. ' + proposalNum, 194, 22, { align: 'right' });
+  doc.text(today, 194, 26, { align: 'right' });
+
+  // Yellow accent line at bottom of header
+  doc.setFillColor(...c.YELLOW); doc.rect(0, 39, 210, 1.2, 'F');
 }
 
-function footer(doc, page, company, proposalNum) {
-  doc.setDrawColor(200, 200, 200); doc.setLineWidth(0.2); doc.line(14, 282, 196, 282);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...MUTED);
-  doc.text((company.company_name || '') + '  |  ' + (company.address || '') + '  |  ' + (company.phone || '') + '  |  ' + (company.email || ''), 105, 287, { align: 'center' });
-  doc.text('Proposal ' + proposalNum + '  |  Page ' + page, 196, 287, { align: 'right' });
+function footer(doc, page, company, brandKey, proposalNum) {
+  const c = getBrandColors(brandKey);
+  const isLL = brandKey === 'leaselane';
+  const logoText = company.logo_text || (isLL ? 'LL' : 'OC');
+
+  // Footer charcoal band
+  doc.setFillColor(...c.CHARCOAL); doc.rect(0, 277, 210, 20, 'F');
+  // Red top accent on footer
+  doc.setFillColor(...c.RED); doc.rect(0, 277, 210, 0.8, 'F');
+
+  // Left section - mini logo + company name
+  doc.setFillColor(...c.RED); doc.rect(16, 283, 7, 7, 'F');
+  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(5);
+  doc.text(logoText, 19.5, 287.8, { align: 'center' });
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(...WHITE);
+  doc.text((company.company_name || '').toUpperCase(), 26, 285);
+  if (company.address) {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(150, 150, 150);
+    doc.text(company.address, 26, 290);
+  }
+
+  // Center section - contact details
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(150, 150, 150);
+  if (company.phone) doc.text(company.phone, 105, 284, { align: 'center' });
+  if (company.email) doc.text(company.email, 105, 288, { align: 'center' });
+  if (company.website) doc.text(company.website, 105, 292, { align: 'center' });
+
+  // Right section - doc number + page
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(6); doc.setTextColor(180, 180, 180);
+  doc.text('PROPOSAL ' + proposalNum, 194, 285, { align: 'right' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(130, 130, 130);
+  doc.text('Page ' + page, 194, 290, { align: 'right' });
+
+  // Bottom red stripe
+  doc.setFillColor(...c.RED); doc.rect(0, 296, 210, 1, 'F');
 }
 
 function makePager(doc, company, brandKey, proposalNum) {
@@ -43,12 +92,12 @@ function makePager(doc, company, brandKey, proposalNum) {
   return {
     page: () => page,
     ensure: (y, need) => {
-      if (y + need > 276) {
-        footer(doc, page, company, proposalNum);
+      if (y + need > 274) {
+        footer(doc, page, company, brandKey, proposalNum);
         doc.addPage();
         page++;
         header(doc, company, brandKey, proposalNum);
-        return 42;
+        return 46;
       }
       return y;
     },
@@ -95,7 +144,7 @@ function buildProposalPDF({ data, company, brandKey, proposalNumber }) {
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const validUntil = new Date(Date.now() + 30 * 86400000).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
-  let y = 44;
+  let y = 46;
 
   // PROPOSAL title
   doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.setTextColor(...CHARCOAL);
@@ -159,7 +208,7 @@ function buildProposalPDF({ data, company, brandKey, proposalNumber }) {
   // Included Features
   y = sectionTitle(doc, y, 'INCLUDED FEATURES & CUSTOMIZATIONS', brandKey);
   const features = data.features || [];
-  features.forEach((feature, idx) => {
+  features.forEach((feature) => {
     y = pager.ensure(y, 6);
     doc.setFillColor(...RED); doc.rect(15.5, y - 2.5, 2.4, 2.4, 'F');
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
@@ -194,7 +243,6 @@ function buildProposalPDF({ data, company, brandKey, proposalNumber }) {
   // Pricing Summary
   y = sectionTitle(doc, y, 'PRICING SUMMARY', brandKey);
   if (data.line_items && data.line_items.length > 0) {
-    // Line items table
     y = pager.ensure(y, 8);
     doc.setFillColor(...CHARCOAL); doc.rect(14, y - 4, 182, 8, 'F');
     doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...WHITE);
@@ -272,7 +320,7 @@ function buildProposalPDF({ data, company, brandKey, proposalNumber }) {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...RED);
   doc.text('Thank you for choosing ' + (company.company_name || 'us') + '!', 105, y, { align: 'center' });
 
-  footer(doc, pager.page(), company, proposalNumber);
+  footer(doc, pager.page(), company, brandKey, proposalNumber);
   return doc;
 }
 
@@ -329,18 +377,40 @@ Deno.serve(async (req) => {
     const upRes = await base44.asServiceRole.integrations.Core.UploadFile({ file });
     const fileUrl = upRes.file_url;
 
+    // Always build email template for resend capability
+    const emailSubject = 'Proposal ' + proposalNumber + ' - ' + (data.product_name || 'Container Solution') + ' - ' + (company.company_name || '');
+    const emailBody = proposalEmailHtml({ data, company, brandKey, proposalNumber, downloadUrl: fileUrl });
+
     let emailed = false;
     const emailTo = (send_email && client_email) ? client_email : (send_email ? data.client_email : null);
     if (emailTo) {
-      const emailBody = proposalEmailHtml({ data, company, brandKey, proposalNumber, downloadUrl: fileUrl });
       await base44.asServiceRole.integrations.Core.SendEmail({
         to: emailTo,
-        subject: 'Proposal ' + proposalNumber + ' - ' + (data.product_name || 'Container Solution') + ' - ' + (company.company_name || ''),
+        subject: emailSubject,
         body: emailBody,
         from_name: company.company_name || 'Lease Lane Containers',
       });
       emailed = true;
     }
+
+    // Save document record for history log
+    try {
+      await base44.asServiceRole.entities.GeneratedDocument.create({
+        document_type: 'proposal',
+        document_number: proposalNumber,
+        brand_key: brandKey,
+        client_name: data.client_name || '',
+        client_email: emailTo || data.client_email || '',
+        product_name: data.product_name || '',
+        total: Number(data.total) || 0,
+        pdf_url: fileUrl,
+        emailed,
+        email_sent_date: emailed ? new Date().toISOString() : '',
+        email_subject: emailSubject,
+        email_body: emailBody,
+        created_by_name: user.full_name || user.email || 'Admin',
+      });
+    } catch (e) {}
 
     return Response.json({
       success: true,

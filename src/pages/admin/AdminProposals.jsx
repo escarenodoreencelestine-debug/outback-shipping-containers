@@ -8,6 +8,7 @@ import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import QuoteProductSearch from '@/components/admin/QuoteProductSearch';
 import ConversationUpload from '@/components/admin/ConversationUpload';
 import { PROPOSAL_ANALYSIS_SCHEMA, buildProposalAnalysisPrompt } from '@/utils/documentAnalysis';
+import DocumentHistoryLog from '@/components/admin/DocumentHistoryLog';
 
 const BRAND_LABELS = { outback: 'Outback Shipping Containers', leaselane: 'Lease Lane Containers' };
 const BRAND_BADGE = { outback: 'bg-outback-red', leaselane: 'bg-[#E20B13]' };
@@ -34,6 +35,7 @@ export default function AdminProposals() {
   const [emailModal, setEmailModal] = useState(false);
   const [clientEmail, setClientEmail] = useState('');
   const [emailing, setEmailing] = useState(false);
+  const [historyKey, setHistoryKey] = useState(0);
 
   useEffect(() => {
     base44.entities.CompanyProfile.list()
@@ -136,6 +138,7 @@ export default function AdminProposals() {
       if (d.error) throw new Error(d.error);
       setResult(d);
       setStep(5);
+      setHistoryKey(k => k + 1);
       toast({ title: sendEmail ? 'Proposal generated & emailed' : 'Proposal generated', description: `#${d.proposal_number}` });
     } catch (e) {
       toast({ title: 'Error', description: e.message, variant: 'destructive' });
@@ -371,6 +374,9 @@ export default function AdminProposals() {
           </div>
         </div>
       )}
+
+      {/* History log */}
+      <DocumentHistoryLog documentType="proposal" refreshKey={historyKey} />
     </div>
   );
 }

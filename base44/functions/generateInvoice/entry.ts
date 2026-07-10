@@ -365,18 +365,42 @@ Deno.serve(async (req) => {
     const dueWindow = (paymentSettings && paymentSettings.payment_window_hours) ? paymentSettings.payment_window_hours : 72;
     const dueDate = new Date(Date.now() + dueWindow * 3600000).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
+    // Always build email template for resend capability
+    const emailSubject = 'Invoice ' + invoiceNumber + ' - ' + (company.company_name || 'Outback Shipping Containers');
+    const emailBody = invoiceEmailHtml({ order, company, brandKey, invoiceNumber, total, downloadUrl: fileUrl, dueDate });
+
     let emailed = false;
     const emailTo = (send_email && client_email) ? client_email : (send_email ? order.customer_email : null);
     if (emailTo) {
-      const emailBody = invoiceEmailHtml({ order, company, brandKey, invoiceNumber, total, downloadUrl: fileUrl, dueDate });
       await base44.asServiceRole.integrations.Core.SendEmail({
         to: emailTo,
-        subject: 'Invoice ' + invoiceNumber + ' - ' + (company.company_name || 'Outback Shipping Containers'),
+        subject: emailSubject,
         body: emailBody,
         from_name: company.company_name || 'Outback Shipping Containers',
       });
       emailed = true;
     }
+
+    // Save document record for history log
+    try {
+      await base44.asServiceRole.entities.GeneratedDocument.create({
+        document_type: 'invoice',
+        document_number: invoiceNumber,
+        brand_key: brandKey,
+        client_name: order.customer_name || '',
+        client_email: emailTo || order.customer_email || '',
+        client_phone: order.customer_phone || '',
+        product_name: (order.items && order.items[0]) ? order.items[0].name : '',
+        total,
+        pdf_url: fileUrl,
+        related_order_id: order.id,
+        emailed,
+        email_sent_date: emailed ? new Date().toISOString() : '',
+        email_subject: emailSubject,
+        email_body: emailBody,
+        created_by_name: user.full_name || user.email || 'Admin',
+      });
+    } catch (e) {}
 
     return Response.json({
       success: true,
