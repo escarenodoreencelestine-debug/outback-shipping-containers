@@ -1,0 +1,225 @@
+import { base44 } from '@/api/base44Client';
+
+const EXTRACTION_PROMPT = `You are an expert analyst for a premium shipping container company (Outback Shipping Containers / Lease Lane Containers). Analyze the attached client conversation screenshots and extract ALL information needed to generate a professional document.
+
+CRITICAL RULES:
+- Extract EVERY detail visible in the images: names, phone numbers, emails, addresses, product names, sizes, conditions, quantities, prices, delivery info, special requests, deadlines, company names.
+- If a field is NOT mentioned in the images, leave it empty string or 0 — NEVER fabricate values.
+- For pricing: only extract prices explicitly discussed in the conversation. If no prices mentioned, set all to 0.
+- Brand: use "leaselane" ONLY if "Lease Lane" is explicitly mentioned. Otherwise "outback".
+- For QUOTES: extract individual line items with quantities and unit prices. A quote is a pricing document.
+- For PROPOSALS: extract features list and line items with amounts. A proposal is a detailed project document — include project summary, delivery details, and all customization features discussed.
+- Always write a thorough response_message summarizing everything you extracted, organized clearly (Client Info, Product Details, Pricing, Delivery, Special Requests). Note any missing critical info.
+
+Determine document_type:
+- "quote" if the user asks for a quote, estimate, pricing, or cost breakdown
+- "proposal" if the user asks for a proposal, project plan, or detailed offering
+- Default to "quote" if unclear.`;
+
+const EXTRACTION_SCHEMA = {
+  type: 'object',
+  properties: {
+    document_type: { type: 'string', enum: ['quote', 'proposal'] },
+    response_message: { type: 'string' },
+    brand_key: { type: 'string', enum: ['outback', 'leaselane'] },
+    client_name: { type: 'string' },
+    client_email: { type: 'string' },
+    client_phone: { type: 'string' },
+    client_address: { type: 'string' },
+    client_company: { type: 'string' },
+    product_name: { type: 'string' },
+    product_size: { type: 'string' },
+    product_category: { type: 'string' },
+    condition: { type: 'string' },
+    features: { type: 'array', items: { type: 'string' } },
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          description: { type: 'string' },
+          qty: { type: 'number' },
+          unit_price: { type: 'number' }
+        }
+      }
+    },
+    line_items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          amount: { type: 'number' }
+        }
+      }
+    },
+    shipping_cost: { type: 'number' },
+    discount: { type: 'number' },
+    tax: { type: 'number' },
+    total: { type: 'number' },
+    delivery_method: { type: 'string' },
+    estimated_arrival: { type: 'string' },
+    delivery_address: { type: 'string' },
+    delivery_notes: { type: 'string' },
+    delivery_included: { type: 'boolean' },
+    notes: { type: 'string' },
+    project_summary: { type: 'string' },
+    validity_days: { type: 'number' }
+  }
+};
+
+const DOC_VERBS = ['generate', 'create', 'make', 'build', 'prepare', 'produce'];
+const DOC_TYPES = ['quote', 'proposal', 'estimate', 'offering', 'project plan'];
+
+export function isDocumentRequest(message) {
+  const lower = message.toLowerCase();
+  const hasVerb = DOC_VERBS.some(v => lower.includes(v));
+  const hasType = DOC_TYPES.some(t => lower.includes(t)) || lower.includes('document') || lower.includes('pdf');
+  return hasVerb && hasType;
+}
+
+export async function extractDocumentData(userMessage, imageUrls) {
+  const res = await base44.integrations.Core.InvokeLLM({
+    prompt: `${EXTRACTION_PROMPT}\n\nUSER REQUEST: ${userMessage}`,
+    file_urls: imageUrls,
+    model: 'claude_sonnet_4_6',
+    response_json_schema: EXTRACTION_SCHEMA,
+  });
+  return res;
+}
+
+export async function generateQuoteFromExtracted(extracted) {
+  const brandKey = extracted.brand_key || 'outback';
+  const profiles = await base44.entities.CompanyProfile.filter({ brand_key: brandKey });
+  const profile = profiles[0] || { company_name: 'Outback Shipping Containers LLC' };
+
+  const items = (extracted.items || []).map(i => ({
+    name: i.name || 'Item',
+    description: i.description || '',
+    qty: Number(i.qty) || 1,
+    unit_price: Number(i.unit_price) || 0,
+  }));
+
+  if (items.length === 0 && extracted.product_name) {
+    items.push({
+      name: extracted.product_name,
+      description: '',
+      qty: 1,
+      unit_price: Number(extracted.total) || 0,
+    });
+  }
+
+  const subtotal = items.reduce((s, i) => s + (i.unit_price * i.qty), 0);
+  const shipping = Number(extracted.shipping_cost) || 0;
+  const discount = Number(extracted.discount) || 0;
+  const tax = Number(extracted.tax) || 0;
+  const total = Number(extracted.total) || (subtotal + shipping - discount + tax);
+
+  const payload = {
+    company: { ...profile, name: profile.company_name, brand_key: brandKey },
+    client: {
+      name: extracted.client_name || '',
+      email: extracted.client_email || '',
+      phone: extracted.client_phone || '',
+      address: extracted.client_address || '',
+    },
+    items,
+    shipping_cost: shipping,
+    discount,
+    tax,
+    total,
+    validity_days: Number(extracted.validity_days) || 30,
+    delivery: {
+      method: extracted.delivery_method || 'Tilt-Bed Truck (Standard Freight)',
+      estimated_arrival: extracted.estimated_arrival || '4-10 Business Days',
+    },
+    notes: extracted.notes || '',
+    send_email: false,
+  };
+
+  const res = await base44.functions.invoke('generateQuote', payload);
+  const data = res.data || res;
+  if (data.error) throw new Error(data.error);
+
+  // Save to QuoteRecord
+  try {
+    await base44.entities.QuoteRecord.create({
+      quote_number: data.quote_number,
+      brand_key: brandKey,
+      company_name: profile.company_name,
+      status: 'generated',
+      client_name: extracted.client_name || '',
+      client_email: extracted.client_email || '',
+      client_phone: extracted.client_phone || '',
+      client_address: extracted.client_address || '',
+      product_name: extracted.product_name || '',
+      items,
+      shipping_cost: shipping,
+      discount,
+      tax,
+      total: data.total,
+      validity_days: payload.validity_days,
+      delivery: payload.delivery,
+      notes: extracted.notes || '',
+      pdf_url: data.file_url,
+      created_by_name: 'AI Assistant',
+    });
+  } catch {}
+
+  return {
+    type: 'quote',
+    pdf_url: data.file_url,
+    document_number: data.quote_number,
+    total: data.total,
+    summary: extracted.response_message,
+  };
+}
+
+export async function generateProposalFromExtracted(extracted) {
+  const brandKey = extracted.brand_key || 'outback';
+
+  const lineItems = (extracted.line_items || []).map(i => ({
+    name: i.name || 'Item',
+    amount: Number(i.amount) || 0,
+  }));
+
+  if (lineItems.length === 0 && extracted.product_name) {
+    lineItems.push({ name: extracted.product_name, amount: Number(extracted.total) || 0 });
+  }
+
+  const data = {
+    client_name: extracted.client_name || '',
+    client_email: extracted.client_email || '',
+    client_phone: extracted.client_phone || '',
+    client_address: extracted.client_address || '',
+    client_company: extracted.client_company || '',
+    product_name: extracted.product_name || 'Custom Container Solution',
+    product_size: extracted.product_size || '',
+    product_category: extracted.product_category || '',
+    condition: extracted.condition || '',
+    features: extracted.features || [],
+    total: Number(extracted.total) || 0,
+    line_items: lineItems,
+    delivery_address: extracted.delivery_address || extracted.client_address || '',
+    delivery_notes: extracted.delivery_notes || '',
+    delivery_included: extracted.delivery_included !== false,
+    project_summary: extracted.project_summary || extracted.notes || '',
+  };
+
+  const res = await base44.functions.invoke('generateProposal', {
+    brand_key: brandKey,
+    data,
+    send_email: false,
+  });
+  const result = res.data || res;
+  if (result.error) throw new Error(result.error);
+
+  return {
+    type: 'proposal',
+    pdf_url: result.file_url,
+    document_number: result.proposal_number,
+    total: Number(extracted.total) || 0,
+    summary: extracted.response_message,
+  };
+}

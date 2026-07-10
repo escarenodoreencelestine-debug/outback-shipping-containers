@@ -1,10 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, ImagePlus, X, Loader2, Bot, Sparkles, Receipt, FileSignature, BookOpen } from 'lucide-react';
+import { Send, ImagePlus, X, Loader2, Bot, Sparkles, Receipt, FileSignature, BookOpen, Download, FileText, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
 import ReactMarkdown from 'react-markdown';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
+import { isDocumentRequest, extractDocumentData, generateQuoteFromExtracted, generateProposalFromExtracted } from '@/utils/assistantDocGen';
 
 const SYSTEM_PROMPT = `You are the built-in AI assistant for Outback Shipping Containers LLC — a premium shipping container e-commerce platform with nationwide sales, delivery, and custom solutions. You are embedded directly in the admin dashboard and serve as the admin's personal AI assistant.
 
@@ -19,38 +20,34 @@ ADMIN PANEL GENERATORS (available in the sidebar):
 - Proposal Generator (/admin/proposals): Upload client conversations → AI extracts project details → Generate professional proposal PDF
 - Brochure Generator (/admin/brochures): Select product → Generate branded brochure PDF
 - Invoice Generator (/admin/invoices): Generate invoice PDF from order details
-- Bill of Sale: Generated automatically for completed orders
 
 YOUR CAPABILITIES:
-- Analyze uploaded screenshots of client conversations (texts, WhatsApp, emails) and extract structured info
-- Help prepare information for document generation (guide admin to the right generator)
-- Answer questions about products, containers, sizing, conditions, and customization options
+- Analyze uploaded screenshots of client conversations and extract structured info
+- Generate quotes and proposals directly in this chat — just upload screenshots and ask "generate a quote" or "generate a proposal" and I'll produce a PDF download link instantly
+- Answer questions about products, containers, sizing, conditions, and customization
 - Draft customer-facing communications, marketing copy, and blog content
 - Provide pricing guidance and help match clients to the right container
-- Answer general business and operational questions
 
 COMMUNICATION STYLE:
 - Be concise, professional, and actionable
-- When analyzing images, be thorough — extract every relevant detail (names, phone, email, product specs, pricing, delivery address, deadlines, special requests)
-- When the admin asks to generate a document, guide them to the correct generator tool or help prepare the needed information
-- Use bullet points and short paragraphs for readability
-- If you don't know something specific (like exact current inventory), say so and suggest where to find it in the admin panel`;
+- When analyzing images, be thorough — extract every relevant detail
+- Use bullet points and short paragraphs for readability`;
 
 const WELCOME = `Hi! I'm your **AI Assistant**, built right into your admin panel.
 
-Here's what I can help you with:
+Here's what I can do:
+- **Generate PDFs instantly** — upload client chat screenshots and say *"generate a quote"* or *"generate a proposal"* — I'll analyze the images, extract all details, and give you a download link right here in chat. No need to manually fill out forms.
 - **Analyze client conversations** — upload screenshots of texts/WhatsApp/emails and I'll extract all the details
-- **Document prep** — I'll help you prepare info for quotes, proposals, brochures, and invoices
 - **Product & pricing guidance** — ask me about container types, sizes, conditions, and matching
 - **Draft content** — customer emails, marketing copy, blog posts, and more
 
-Upload an image or type a message below to get started.`;
+Upload an image and try saying **"generate a quote from this"** to see it in action.`;
 
 const QUICK_ACTIONS = [
-  { label: 'Generate Quote', icon: Receipt, href: '/admin/quotes' },
-  { label: 'Generate Proposal', icon: FileSignature, href: '/admin/proposals' },
+  { label: 'Generate Quote', icon: Receipt, prompt: "Please generate a quote from the attached conversation screenshots." },
+  { label: 'Generate Proposal', icon: FileSignature, prompt: "Please generate a proposal from the attached conversation screenshots." },
   { label: 'Generate Brochure', icon: BookOpen, href: '/admin/brochures' },
-  { label: 'Analyze Client Chat', icon: Sparkles, prompt: "I want to analyze a client conversation. I'll upload screenshots — please extract all client requirements, product details, pricing discussed, delivery address, and any special requests." },
+  { label: 'Analyze Client Chat', icon: Sparkles, prompt: "Please analyze these client conversation screenshots and extract all client requirements, product details, pricing discussed, delivery address, and any special requests." },
 ];
 
 export default function AdminAssistant() {
@@ -72,20 +69,29 @@ export default function AdminAssistant() {
     if (!files.length) return;
     setUploading(true);
     try {
-      const uploaded = [];
-      for (const file of files) {
-        if (file.size > 25 * 1024 * 1024) {
-          toast({ title: `${file.name} exceeds 25MB`, variant: 'destructive' });
-          continue;
-        }
-        const res = await base44.integrations.Core.UploadFile({ file });
-        uploaded.push({ url: res.file_url, name: file.name, preview: URL.createObjectURL(file) });
+      // Upload all images in parallel for speed
+      const uploadResults = await Promise.all(
+        files.map(async (file) => {
+          if (file.size > 25 * 1024 * 1024) {
+            toast({ title: `${file.name} exceeds 25MB`, variant: 'destructive' });
+            return null;
+          }
+          try {
+            const res = await base44.integrations.Core.UploadFile({ file });
+            return { url: res.file_url, name: file.name, preview: URL.createObjectURL(file) };
+          } catch (e) {
+            toast({ title: `Failed to upload ${file.name}`, description: e.message, variant: 'destructive' });
+            return null;
+          }
+        })
+      );
+      const successful = uploadResults.filter(Boolean);
+      if (successful.length) {
+        setImages(prev => [...prev, ...successful]);
       }
-      setImages(prev => [...prev, ...uploaded]);
-    } catch (e) {
-      toast({ title: 'Upload failed', description: e.message, variant: 'destructive' });
+    } finally {
+      setUploading(false);
     }
-    setUploading(false);
   };
 
   const removeImage = (idx) => {
@@ -98,7 +104,8 @@ export default function AdminAssistant() {
     if (!text && images.length === 0) return;
     if (loading) return;
 
-    const userMsg = { role: 'user', content: text || '(See attached images)', images: images.map(i => i.url) };
+    const imageUrls = images.map(i => i.url);
+    const userMsg = { role: 'user', content: text || '(See attached images)', images: imageUrls };
     const history = [...messages, userMsg];
     setMessages(history);
     setInput('');
@@ -106,21 +113,60 @@ export default function AdminAssistant() {
     setLoading(true);
 
     try {
-      const recent = history.slice(-12);
-      const conversation = recent
-        .map(m => `${m.role === 'user' ? 'Admin' : 'Assistant'}: ${m.content}`)
-        .join('\n\n');
+      // Check if this is a document generation request
+      const wantsDoc = isDocumentRequest(text) && imageUrls.length > 0;
 
-      const prompt = `${SYSTEM_PROMPT}\n\n--- CONVERSATION ---\n${conversation}\n\nAssistant:`;
+      if (wantsDoc) {
+        // Step 1: Extract all data from images
+        const extracted = await extractDocumentData(text, imageUrls);
 
-      const allImages = recent.flatMap(m => m.images || []);
-      const res = await base44.integrations.Core.InvokeLLM({
-        prompt,
-        file_urls: allImages.length > 0 ? allImages : undefined,
-      });
+        // Show extraction summary to user
+        setMessages(prev => [...prev, {
+          role: 'assistant',
+          content: extracted.response_message || 'I analyzed the conversation screenshots and extracted the details below. Generating your document now...',
+          extraction: true,
+        }]);
 
-      const reply = typeof res === 'string' ? res : (res.text || JSON.stringify(res));
-      setMessages(prev => [...prev, { role: 'assistant', content: reply }]);
+        // Step 2: Generate the document
+        let result;
+        if (extracted.document_type === 'proposal') {
+          result = await generateProposalFromExtracted(extracted);
+        } else {
+          result = await generateQuoteFromExtracted(extracted);
+        }
+
+        // Step 3: Show PDF download card
+        const docLabel = result.type === 'proposal' ? 'Proposal' : 'Quote';
+        setMessages(prev => [...prev, {
+          role: 'assistant',
+          content: `✅ **${docLabel} generated successfully!**\n\n**${docLabel} #${result.document_number}**${result.total > 0 ? ` · Total: $${result.total.toLocaleString()}` : ''}\n\nYour ${docLabel.toLowerCase()} is ready. Click below to download the PDF.`,
+          pdf: {
+            url: result.pdf_url,
+            number: result.document_number,
+            type: result.type,
+            label: docLabel,
+            total: result.total,
+          },
+        }]);
+      } else {
+        // Normal chat response
+        const recent = history.slice(-12);
+        const conversation = recent
+          .map(m => `${m.role === 'user' ? 'Admin' : 'Assistant'}: ${m.content}`)
+          .join('\n\n');
+
+        const prompt = `${SYSTEM_PROMPT}\n\n--- CONVERSATION ---\n${conversation}\n\nAssistant:`;
+
+        const allImages = recent.flatMap(m => m.images || []);
+        const res = await base44.integrations.Core.InvokeLLM({
+          prompt,
+          file_urls: allImages.length > 0 ? allImages : undefined,
+          model: 'claude_sonnet_4_6',
+        });
+
+        const reply = typeof res === 'string' ? res : (res.text || JSON.stringify(res));
+        setMessages(prev => [...prev, { role: 'assistant', content: reply }]);
+      }
     } catch (e) {
       setMessages(prev => [...prev, { role: 'assistant', content: `⚠️ I ran into an error: ${e.message}. Please try again.` }]);
     }
@@ -136,14 +182,20 @@ export default function AdminAssistant() {
 
   const startQuickAction = (action) => {
     if (action.href) return;
-    if (action.prompt) sendMessage(action.prompt);
+    if (action.prompt) {
+      if (images.length === 0) {
+        toast({ title: 'Attach images first', description: 'Upload client conversation screenshots, then click this action.', variant: 'destructive' });
+        return;
+      }
+      sendMessage(action.prompt);
+    }
   };
 
   return (
     <div className="space-y-4">
       <AdminPageHeader
         title="AI Assistant"
-        subtitle="Your personal AI — analyze client conversations, prep documents, answer questions, and draft content."
+        subtitle="Your personal AI — upload chat screenshots, say 'generate a quote', and get a PDF instantly. No manual forms needed."
         icon={Bot}
       />
 
@@ -186,7 +238,7 @@ export default function AdminAssistant() {
               <div className={`w-8 h-8 shrink-0 flex items-center justify-center ${msg.role === 'assistant' ? 'bg-outback-red' : 'bg-outback-charcoal'}`}>
                 {msg.role === 'assistant' ? <Bot className="w-4 h-4 text-white" /> : <Sparkles className="w-4 h-4 text-white" />}
               </div>
-              <div className={`max-w-[80%] ${msg.role === 'user' ? 'bg-outback-charcoal text-white' : 'bg-outback-concrete text-outback-charcoal'} p-3 md:p-4`}>
+              <div className={`max-w-[85%] ${msg.role === 'user' ? 'bg-outback-charcoal text-white' : 'bg-outback-concrete text-outback-charcoal'} p-3 md:p-4`}>
                 {msg.images && msg.images.length > 0 && (
                   <div className="flex flex-wrap gap-2 mb-2">
                     {msg.images.map((img, idx) => (
@@ -202,6 +254,36 @@ export default function AdminAssistant() {
                   </div>
                 ) : (
                   <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                )}
+
+                {/* PDF Download Card */}
+                {msg.pdf && (
+                  <div className="mt-3 bg-white border-2 border-outback-charcoal/15 p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 bg-outback-red flex items-center justify-center shrink-0">
+                        <FileText className="w-5 h-5 text-white" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <CheckCircle2 className="w-4 h-4 text-green-600" />
+                          <span className="font-heading font-bold text-sm uppercase text-outback-charcoal">{msg.pdf.label} Ready</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground font-mono mb-2">{msg.pdf.number}</p>
+                        {msg.pdf.total > 0 && (
+                          <p className="text-lg font-heading font-black text-outback-red mb-2">${msg.pdf.total.toLocaleString()}</p>
+                        )}
+                        <a
+                          href={msg.pdf.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 bg-outback-red hover:bg-outback-charcoal text-white px-4 py-2 text-xs font-heading font-bold uppercase tracking-wider transition-colors"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          Download PDF
+                        </a>
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
@@ -262,7 +344,7 @@ export default function AdminAssistant() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Type your message... (Enter to send, Shift+Enter for new line)"
+              placeholder="Type your message... (e.g. 'generate a quote from these images')"
               rows={1}
               className="flex-1 min-h-[40px] max-h-32 px-3 py-2.5 border border-outback-charcoal/15 rounded-none text-sm resize-none focus:border-outback-red focus:outline-none bg-white"
               onInput={(e) => {
@@ -280,7 +362,7 @@ export default function AdminAssistant() {
             </button>
           </div>
           <p className="text-[10px] text-muted-foreground mt-2 text-center">
-            AI Assistant uses your conversation history for context. Images are uploaded securely for analysis.
+            Upload chat screenshots + say "generate a quote" to get a PDF instantly. Images upload in parallel for speed.
           </p>
         </div>
       </div>
