@@ -27,9 +27,13 @@ ADMIN PANEL GENERATORS (available in the sidebar):
 YOUR CAPABILITIES:
 - Analyze uploaded screenshots of client conversations and extract structured info
 - Generate quotes and proposals directly in this chat — just upload screenshots and ask "generate a quote" or "generate a proposal" and I'll produce a PDF download link instantly
+- **Product database awareness**: When a client mentions a product name, I automatically look it up in your live product catalog and use the REAL specs, pricing, features, images, and warranty from the database — not fabricated data. If the exact product isn't found, I find the closest similar product and adapt its specs for the client's needs
+- **Internet research**: I can search the internet for current market data, competitor pricing, industry trends, container specifications, and any external knowledge needed to give you the best possible advice
+- **Website knowledge**: I know everything about your website — every product, every category, pricing, warranty, delivery estimates, and company policies
 - Answer questions about products, containers, sizing, conditions, and customization
 - Draft customer-facing communications, marketing copy, and blog content
 - Provide pricing guidance and help match clients to the right container
+- Edit uploaded documents surgically — fix only the requested issue without adding extra content
 
 COMMUNICATION STYLE:
 - Be concise, professional, and actionable
@@ -39,26 +43,28 @@ COMMUNICATION STYLE:
 const WELCOME = `Hi! I'm your **AI Assistant**, built right into your admin panel.
 
 Here's what I can do:
-- **📎 Edit uploaded documents** — click the paperclip button to upload a PDF, DOCX, or image, then type your corrections (e.g. *"change the customer name"*, *"update the delivery policy"*). I'll apply only the requested changes and generate a corrected PDF — all in chat.
-- **Generate PDFs instantly** — upload client chat screenshots and say *"generate a quote"* or *"generate a proposal"* — I'll analyze the images, extract all details, and give you a download link right here in chat.
+- **📎 Edit uploaded documents** — click the paperclip button to upload a PDF, DOCX, or image, then type your corrections (e.g. *"change the customer name"*, *"fix the delivery policy"*). I'll apply ONLY the requested changes — surgical precision, no extra additions — and generate a corrected PDF instantly.
+- **Generate PDFs instantly** — upload client chat screenshots (or just type the details) and say *"generate a quote"* or *"generate a proposal"* — I'll analyze everything, **look up the product in your live catalog**, use the real specs/pricing/features, and give you a download link right here in chat.
+- **Product database awareness** — when a client mentions a product, I automatically find it in your database and use the real data. If it's not an exact match, I find the closest similar product and adapt its specs.
+- **Internet research** — I can search the web for market data, competitor pricing, industry trends, and container specifications to give you the best possible advice.
+- **Website knowledge** — I know every product, category, price, warranty, and policy on your website.
 - **Analyze client conversations** — upload screenshots of texts/WhatsApp/emails and I'll extract all the details
-- **Product & pricing guidance** — ask me about container types, sizes, conditions, and matching
 - **Draft content** — customer emails, marketing copy, blog posts, and more
 
 Try uploading a document with the **📎 paperclip button** to edit an existing PDF, or upload an image and say **"generate a quote"** to create a new one.`;
 
 const QUICK_ACTIONS = [
-  { label: 'Generate Quote', icon: Receipt, prompt: "Please generate a quote from the attached conversation screenshots." },
-  { label: 'Generate Proposal', icon: FileSignature, prompt: "Please generate a proposal from the attached conversation screenshots." },
+  { label: 'Generate Quote', icon: Receipt, prompt: "Generate a quote" },
+  { label: 'Generate Proposal', icon: FileSignature, prompt: "Generate a proposal" },
   { label: 'Generate Brochure', icon: BookOpen, href: '/admin/brochures' },
   { label: 'Analyze Client Chat', icon: Sparkles, prompt: "Please analyze these client conversation screenshots and extract all client requirements, product details, pricing discussed, delivery address, and any special requests." },
 ];
 
 const PROMPT_TEMPLATES = [
-  { label: 'Quote', text: 'Generate a quote from these images as downloadable pdf' },
-  { label: 'Proposal', text: 'Generate a proposal from these images as downloadable pdf' },
-  { label: 'Invoice', text: 'Generate an invoice from these images as downloadable pdf' },
-  { label: 'Brochure', text: 'Generate a brochure from these images as downloadable pdf' },
+  { label: 'Quote', text: 'Generate a quote as a downloadable PDF' },
+  { label: 'Proposal', text: 'Generate a proposal as a downloadable PDF' },
+  { label: 'Invoice', text: 'Generate an invoice as a downloadable PDF' },
+  { label: 'Brochure', text: 'Generate a brochure as a downloadable PDF' },
 ];
 
 export default function AdminAssistant() {
@@ -74,6 +80,8 @@ export default function AdminAssistant() {
   const [docAnalyzing, setDocAnalyzing] = useState(false);
   const [docBrand, setDocBrand] = useState('outback');
   const [pendingPreview, setPendingPreview] = useState(null);
+  const [productCatalog, setProductCatalog] = useState([]);
+  const [companyInfo, setCompanyInfo] = useState(null);
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
   const docFileInputRef = useRef(null);
@@ -81,6 +89,19 @@ export default function AdminAssistant() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
+
+  // Fetch product catalog and company info for AI context
+  useEffect(() => {
+    base44.entities.Product.filter({ status: 'active' }, '-created_date', 200)
+      .then(setProductCatalog)
+      .catch(() => {});
+    base44.entities.CompanyProfile.list()
+      .then(list => {
+        const def = list.find(p => p.is_default) || list[0];
+        if (def) setCompanyInfo(def);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleImageUpload = async (fileList) => {
     const files = Array.from(fileList);
@@ -347,12 +368,25 @@ export default function AdminAssistant() {
     setLoading(true);
 
     try {
-      // Check if this is a document generation request
-      const wantsDoc = isDocumentRequest(text) && imageUrls.length > 0;
+      // Check if this is a document generation request (works with or without images)
+      const wantsDoc = isDocumentRequest(text);
 
       if (wantsDoc) {
-        // Step 1: Extract all data from images
+        // Step 1: Extract all data from text and/or images, enriched with DB product data
         const extracted = await extractDocumentData(text, imageUrls);
+
+        // If no meaningful data was extracted and no images, ask for more details
+        const hasData = extracted.client_name || extracted.product_name ||
+                        (extracted.items && extracted.items.some(i => i.name || i.unit_price)) ||
+                        (extracted.line_items && extracted.line_items.length > 0);
+        if (!hasData && imageUrls.length === 0) {
+          setMessages(prev => [...prev, {
+            role: 'assistant',
+            content: `I'd be happy to generate a **${(extracted.document_type || 'document')}** for you! However, I need some details first. Please either:\n\n1. **Upload chat screenshots** using the image button (🖼️), or\n2. **Type the details** — client name, product, quantity, price, delivery address, etc.\n\n**Example:** *"Generate a quote for John Smith at john@email.com, 20ft standard container, $2,500, delivery to Houston TX"*\n\nI'll automatically look up the product in your live catalog and use the real specs and pricing.`,
+          }]);
+          setLoading(false);
+          return;
+        }
 
         // Show extraction summary to user
         setMessages(prev => [...prev, {
@@ -383,19 +417,34 @@ export default function AdminAssistant() {
           },
         }]);
       } else {
-        // Normal chat response
+        // Normal chat — uses Gemini with internet context + full product catalog knowledge
         const recent = history.slice(-12);
         const conversation = recent
           .map(m => `${m.role === 'user' ? 'Admin' : 'Assistant'}: ${m.content}`)
           .join('\n\n');
 
-        const prompt = `${SYSTEM_PROMPT}\n\n--- CONVERSATION ---\n${conversation}\n\nAssistant:`;
+        // Build live product catalog context from the database
+        const catalogContext = productCatalog.length > 0
+          ? `\n\n--- YOUR LIVE PRODUCT CATALOG (from database) ---\n${productCatalog.map(p =>
+              `• ${p.name} | SKU: ${p.sku || 'N/A'} | ${p.size || ''} ${p.condition || ''} | $${(p.sale_price || p.price || 0).toLocaleString()} | ${p.category || ''} | ${p.short_description || ''} | Warranty: ${p.warranty || 'N/A'}`
+            ).join('\n')}\n\nWhen a client mentions a product, check this catalog. Use real specs, pricing, and features from these products when generating documents or answering questions. If a product is mentioned that's not in the catalog, find the closest similar product and adapt its specs.`
+          : '';
+
+        const companyContext = companyInfo
+          ? `\n\n--- COMPANY INFO ---\n${companyInfo.company_name} | Phone: ${companyInfo.phone} | Email: ${companyInfo.email} | Address: ${companyInfo.address} | Payment Terms: ${companyInfo.payment_terms || 'Standard'}`
+          : '';
+
+        const prompt = `${SYSTEM_PROMPT}${catalogContext}${companyContext}\n\n--- CONVERSATION ---\n${conversation}\n\nAssistant:`;
 
         const allImages = recent.flatMap(m => m.images || []);
+
+        // Gemini 3.1 Pro supports both vision (file_urls) and web search (add_context_from_internet)
+        // This gives the AI internet knowledge + website knowledge simultaneously
         const res = await base44.integrations.Core.InvokeLLM({
           prompt,
           file_urls: allImages.length > 0 ? allImages : undefined,
-          model: 'claude_sonnet_4_6',
+          add_context_from_internet: true,
+          model: 'gemini_3_1_pro',
         });
 
         const reply = typeof res === 'string' ? res : (res.text || JSON.stringify(res));
@@ -417,11 +466,13 @@ export default function AdminAssistant() {
   const startQuickAction = (action) => {
     if (action.href) return;
     if (action.prompt) {
-      if (images.length === 0) {
-        toast({ title: 'Attach images first', description: 'Upload client conversation screenshots, then click this action.', variant: 'destructive' });
-        return;
+      const typedDetails = input.trim();
+      if (typedDetails) {
+        setInput('');
+        sendMessage(`${action.prompt} — ${typedDetails}`);
+      } else {
+        sendMessage(action.prompt);
       }
-      sendMessage(action.prompt);
     }
   };
 
@@ -680,7 +731,7 @@ export default function AdminAssistant() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Type your message... (e.g. 'generate a quote from these images')"
+              placeholder="Type your message... (e.g. 'generate a quote for John Smith, 20ft container, $2500')"
               rows={1}
               className="flex-1 min-h-[40px] max-h-32 px-3 py-2.5 border border-outback-charcoal/15 rounded-none text-sm resize-none focus:border-outback-red focus:outline-none bg-white"
               onInput={(e) => {
@@ -698,7 +749,7 @@ export default function AdminAssistant() {
             </button>
           </div>
           <p className="text-[10px] text-muted-foreground mt-2 text-center">
-            📎 Upload a document to edit · 🖼️ Upload chat screenshots to generate quotes/proposals · Type your instructions and press Send
+            📎 Upload a document to edit · 🖼️ Upload chat screenshots or type details to generate quotes/proposals · Web search enabled for all questions
           </p>
         </div>
       </div>

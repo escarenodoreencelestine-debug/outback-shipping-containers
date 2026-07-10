@@ -77,29 +77,37 @@ async function extractDocumentContent(base44, fileUrl, fileType) {
 async function applyEdits(base44, extractedContent, instructions, brandKey, previousAnalysis) {
   const companyName = brandKey === 'leaselane' ? 'Lease Lane Containers LLC' : 'Outback Shipping Containers LLC';
 
-  const editPrompt = `You are a professional document editor. You have extracted content from a document. Apply the requested edits precisely — do NOT rewrite the full document unnecessarily.
+  const editPrompt = `You are a professional document editor performing SURGICAL edits. Think of this as a precision find-and-replace operation on a document — not a rewrite.
+
+CRITICAL PRINCIPLE: The admin uploaded a document that has a specific issue. They want you to fix ONLY that issue and regenerate the same document — without the issue, but otherwise identical. No extra additions. No rewrites of unaffected sections. The same document, just fixed. Think of it like a surgeon: make the smallest possible incision to fix the problem, then close up. No cosmetic changes.
 
 EXTRACTED DOCUMENT CONTENT:
 ${JSON.stringify(extractedContent, null, 2)}
 
-${previousAnalysis ? `\nPREVIOUS CORRECTIONS (build on top of these):\n${JSON.stringify(previousAnalysis, null, 2)}\n` : ''}
+${previousAnalysis ? `\nPREVIOUS CORRECTIONS (build on top of these — these are already applied, only apply NEW changes from the instructions below):\n${JSON.stringify(previousAnalysis, null, 2)}\n` : ''}
 
 EDIT INSTRUCTIONS FROM ADMIN:
 "${instructions}"
 
 RULES:
-1. Apply ONLY the requested changes. Preserve everything else exactly as-is.
-2. Do NOT unnecessarily rewrite sections that were not mentioned in the instructions.
-3. If the edit mentions delivery policy, ensure it follows this correct policy:
+1. Apply ONLY the exact changes requested in the instructions. Nothing more, nothing less. If the instruction says "fix the delivery policy" — change ONLY the delivery policy text and leave everything else byte-for-byte identical.
+2. Do NOT rewrite, rephrase, or "improve" any section, sentence, or value that was not explicitly mentioned in the instructions. Unchanged content must remain exactly as it was.
+3. Do NOT add any new sections, items, text, clauses, or content that was not in the original document. The output should have the same sections and items as the input — only the targeted changes differ.
+4. Do NOT remove any content unless the instructions explicitly ask for its removal.
+5. Preserve the exact same structure, ordering, field names, and formatting of all unchanged sections.
+6. If the instructions say "change the customer name" — change ONLY the customer name field. Leave every other field untouched.
+7. If the instructions say "fix the pricing" — change ONLY the pricing values mentioned. Leave descriptions, terms, and other items untouched.
+8. Recalculate totals/subtotals ONLY if a changed line item price or quantity affects them. If the edit doesn't touch pricing, keep all numbers exactly as they were.
+9. If the edit mentions delivery policy, ensure the corrected policy follows:
    - ${companyName} handles transportation, provides all offloading equipment (cranes, forklifts), unloads the unit, and positions it at the agreed accessible location.
    - The customer is responsible for site preparation, adequate access, permits, and ensuring utilities are available for final connection.
    - NEVER state that offloading equipment, cranes, forklifts, or unloading is the customer's responsibility.
-4. Company separation: The selected company is ${companyName} (brand_key: ${brandKey}).
+10. Company separation: The selected company is ${companyName} (brand_key: ${brandKey}).
    - If the document contains information from a different company, set company_mismatch to true and explain in company_mismatch_warning.
    - Do NOT mix company identities. Use only ${companyName} branding, contact details, and policies.
-5. If you cannot confidently preserve an element (signature, complex blueprint, embedded form, unusual font), add a warning string to the warnings array.
-6. If you cannot confidently verify certain information (unclear handwriting, ambiguous pricing, missing dates, illegible text), list each item in the unverified_info array.
-7. Return the full corrected content with a clear summary of what was changed.
+11. If you cannot confidently preserve an element (signature, complex blueprint, embedded form, unusual font), add a warning string to the warnings array.
+12. If you cannot confidently verify certain information (unclear handwriting, ambiguous pricing, missing dates, illegible text), list each item in the unverified_info array.
+13. Return the full corrected content with a precise summary of what was changed. The changes_list should contain specific, surgical items like "Changed client_name from 'John' to 'John Smith'" — not vague summaries.
 
 Return the corrected content preserving the same structure, with additional fields for changes and warnings.`;
 

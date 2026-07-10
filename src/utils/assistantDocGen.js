@@ -1,6 +1,7 @@
 import { base44 } from '@/api/base44Client';
+import { enrichWithProductData } from '@/utils/assistantProductMatch';
 
-const EXTRACTION_PROMPT = `You are an expert analyst for a premium shipping container company (Outback Shipping Containers / Lease Lane Containers). Analyze the attached client conversation screenshots and extract ALL information needed to generate a professional document.
+const EXTRACTION_PROMPT = `You are an expert analyst for a premium shipping container company (Outback Shipping Containers / Lease Lane Containers). Analyze the attached client conversation screenshots AND/OR the admin's text request and extract ALL information needed to generate a professional document.
 
 CRITICAL RULES:
 - Extract EVERY detail visible in the images: names, phone numbers, emails, addresses, product names, sizes, conditions, quantities, prices, delivery info, special requests, deadlines, company names.
@@ -73,7 +74,14 @@ const DOC_VERBS = ['generate', 'create', 'make', 'build', 'prepare', 'produce'];
 const DOC_TYPES = ['quote', 'proposal', 'estimate', 'offering', 'project plan'];
 
 export function isDocumentRequest(message) {
-  const lower = message.toLowerCase();
+  const lower = message.toLowerCase().trim();
+  // Exclude questions about how/what/why to generate — those are regular chat
+  if (lower.startsWith('how ') || lower.startsWith('what ') || lower.startsWith('why ') ||
+      lower.startsWith('can you explain') || lower.startsWith('tell me about') ||
+      lower.includes('how do i') || lower.includes('how to') || lower.includes('what is') ||
+      lower.includes('should i') || lower.includes('difference between')) {
+    return false;
+  }
   const hasVerb = DOC_VERBS.some(v => lower.includes(v));
   const hasType = DOC_TYPES.some(t => lower.includes(t)) || lower.includes('document') || lower.includes('pdf');
   return hasVerb && hasType;
@@ -82,32 +90,60 @@ export function isDocumentRequest(message) {
 export async function extractDocumentData(userMessage, imageUrls) {
   const res = await base44.integrations.Core.InvokeLLM({
     prompt: `${EXTRACTION_PROMPT}\n\nUSER REQUEST: ${userMessage}`,
-    file_urls: imageUrls,
+    file_urls: imageUrls && imageUrls.length > 0 ? imageUrls : undefined,
     model: 'claude_sonnet_4_6',
     response_json_schema: EXTRACTION_SCHEMA,
   });
-  return res;
+  // Enrich with real product data from the database
+  return await enrichWithProductData(res);
 }
 
 export async function generateQuoteFromExtracted(extracted) {
   const brandKey = extracted.brand_key || 'outback';
   const profiles = await base44.entities.CompanyProfile.filter({ brand_key: brandKey });
   const profile = profiles[0] || { company_name: 'Outback Shipping Containers LLC' };
+  const product = extracted.matched_product;
 
   const items = (extracted.items || []).map(i => ({
-    name: i.name || 'Item',
-    description: i.description || '',
+    name: i.name || (product?.name || 'Item'),
+    description: i.description || product?.short_description || '',
     qty: Number(i.qty) || 1,
-    unit_price: Number(i.unit_price) || 0,
+    unit_price: Number(i.unit_price) || (product?.sale_price || product?.price || 0),
   }));
 
   if (items.length === 0) {
     items.push({
-      name: extracted.product_name || 'Custom Container Solution',
-      description: extracted.product_size || extracted.condition || '',
+      name: extracted.product_name || product?.name || 'Custom Container Solution',
+      description: extracted.product_size || product?.short_description || extracted.condition || '',
       qty: 1,
-      unit_price: Number(extracted.total) || 0,
+      unit_price: Number(extracted.total) || (product?.sale_price || product?.price || 0),
     });
+  }
+
+  // Enrich first item with real product specs/features/images from DB
+  if (product && items.length > 0) {
+    const specs = [];
+    if (product.sku) specs.push(['SKU', product.sku]);
+    if (product.condition) specs.push(['Condition', product.condition]);
+    if (product.size) specs.push(['Size', product.size]);
+    if (product.category) specs.push(['Category', product.category]);
+    if (product.warranty) specs.push(['Warranty', product.warranty]);
+    if (product.weight) specs.push(['Weight', product.weight]);
+    if (product.specifications) Object.entries(product.specifications).forEach(([k, v]) => { if (v != null) specs.push([k, String(v)]); });
+    if (product.dimensions) Object.entries(product.dimensions).forEach(([k, v]) => { if (v != null) specs.push([k.charAt(0).toUpperCase() + k.slice(1), String(v)]); });
+    const url = typeof window !== 'undefined' ? `${window.location.origin}/product/${product.id}` : `/product/${product.id}`;
+    specs.push(['Product Link', url]);
+
+    items[0] = {
+      ...items[0],
+      name: product.name,
+      description: product.short_description || product.description || items[0].description,
+      specifications: specs,
+      included_items: product.features || [],
+      key_benefits: product.applications || [],
+      image: product.images?.[0] || '',
+      product_link: url,
+    };
   }
 
   const subtotal = items.reduce((s, i) => s + (i.unit_price * i.qty), 0);
@@ -194,23 +230,31 @@ export async function generateProposalFromExtracted(extracted) {
     lineItems.push({ name: extracted.product_name, amount: Number(extracted.total) || 0 });
   }
 
+  const product = extracted.matched_product;
   const data = {
     client_name: extracted.client_name || 'Valued Client',
     client_email: extracted.client_email || '',
     client_phone: extracted.client_phone || '',
     client_address: extracted.client_address || '',
     client_company: extracted.client_company || '',
-    product_name: extracted.product_name || 'Custom Container Solution',
-    product_size: extracted.product_size || '',
-    product_category: extracted.product_category || '',
-    condition: extracted.condition || '',
-    features: extracted.features || [],
-    total: Number(extracted.total) || 0,
+    product_name: extracted.product_name || product?.name || 'Custom Container Solution',
+    product_size: extracted.product_size || product?.size || '',
+    product_category: extracted.product_category || product?.category || '',
+    condition: extracted.condition || product?.condition || '',
+    features: (extracted.features && extracted.features.length > 0) ? extracted.features : (product?.features || []),
+    total: Number(extracted.total) || (product?.sale_price || product?.price || 0),
     line_items: lineItems,
     delivery_address: extracted.delivery_address || extracted.client_address || '',
     delivery_notes: extracted.delivery_notes || '',
     delivery_included: extracted.delivery_included !== false,
-    project_summary: extracted.project_summary || extracted.notes || '',
+    project_summary: extracted.project_summary || product?.description || extracted.notes || '',
+    matched_product: product || null,
+    product_match_type: extracted.product_match_type || 'none',
+    product_specs: product?.specifications || null,
+    product_dimensions: product?.dimensions || null,
+    product_warranty: product?.warranty || '',
+    product_images: product?.images || [],
+    product_applications: product?.applications || [],
   };
 
   let res;
