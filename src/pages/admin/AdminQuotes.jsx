@@ -248,6 +248,16 @@ export default function AdminQuotes() {
     setResult(null); setDelivery(DEFAULT_DELIVERY);
   };
 
+  const approveProposal = async (quoteId) => {
+    try {
+      await base44.entities.QuoteRecord.update(quoteId, { proposal_status: 'approved' });
+      toast({ title: 'Proposal approved', description: 'The proposal PDF will be emailed to the client automatically. A 3-day follow-up reminder has been scheduled for the sales team.' });
+      loadQuoteRecords();
+    } catch (e) {
+      toast({ title: 'Error', description: e.message, variant: 'destructive' });
+    }
+  };
+
   const currentProfile = profiles[brandKey];
   const inputCls = 'w-full h-10 px-3 border border-outback-charcoal/15 rounded-none text-sm focus:border-outback-red focus:outline-none bg-white';
 
@@ -401,8 +411,21 @@ export default function AdminQuotes() {
                   <div className="text-sm font-medium text-outback-charcoal truncate">{r.client_name} — {r.product_name || 'Product'}</div>
                   <div className="text-xs text-muted-foreground">{r.quote_number} · ${r.total?.toLocaleString() || '0'} · {new Date(r.created_date).toLocaleDateString()}</div>
                 </div>
-                <span className={`text-[10px] font-heading font-bold uppercase px-2 py-1 ${r.status === 'sent' ? 'bg-green-100 text-green-700' : r.status === 'generated' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700'}`}>{r.status}</span>
-                {r.pdf_url && <button onClick={() => window.open(r.pdf_url, '_blank')} className="text-outback-red hover:underline text-xs font-bold"><Eye className="w-4 h-4" /></button>}
+                <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                  <span className={`text-[10px] font-heading font-bold uppercase px-2 py-1 ${r.status === 'sent' ? 'bg-green-100 text-green-700' : r.status === 'generated' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700'}`}>{r.status}</span>
+                  {r.proposal_status && r.proposal_status !== 'pending' && (
+                    <span className={`text-[10px] font-heading font-bold uppercase px-2 py-1 ${r.proposal_status === 'sent' ? 'bg-green-100 text-green-700' : r.proposal_status === 'approved' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'}`}>PROP: {r.proposal_status}</span>
+                  )}
+                  {r.pdf_url && <button onClick={() => window.open(r.pdf_url, '_blank')} className="text-outback-red hover:underline text-xs font-bold" title="View Quote PDF"><Eye className="w-4 h-4" /></button>}
+                  {r.proposal_pdf_url && (
+                    <button onClick={() => window.open(r.proposal_pdf_url, '_blank')} className="text-blue-600 hover:underline text-xs font-bold" title="Review Proposal PDF"><FileText className="w-4 h-4" /></button>
+                  )}
+                  {r.proposal_pdf_url && r.proposal_status === 'generated' && (
+                    <button onClick={() => approveProposal(r.id)} className="h-7 px-3 bg-outback-red hover:bg-red-700 text-white text-[10px] font-heading font-bold uppercase tracking-wider flex items-center gap-1 transition-colors">
+                      <Mail className="w-3 h-3" /> Approve &amp; Send
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>

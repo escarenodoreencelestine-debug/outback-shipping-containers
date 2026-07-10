@@ -498,11 +498,45 @@ function proposalEmailHtml({ data, company, brandKey, proposalNumber, downloadUr
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    if (user.role !== 'admin') return Response.json({ error: 'Forbidden - admin only' }, { status: 403 });
-
     const body = await req.json().catch(() => ({}));
+
+    // Support workflow calls via quote_record_id (no auth — service role)
+    let user = null;
+    let createdBy = 'Admin';
+
+    if (body.quote_record_id) {
+      const quote = await base44.asServiceRole.entities.QuoteRecord.get(body.quote_record_id);
+      if (!quote) return Response.json({ error: 'Quote record not found' }, { status: 404 });
+      const ps = quote.product_snapshot || {};
+      const qItems = quote.items || [];
+      body.data = {
+        client_name: quote.client_name || '',
+        client_email: quote.client_email || '',
+        client_phone: quote.client_phone || '',
+        client_address: quote.client_address || '',
+        product_name: quote.product_name || (qItems[0] && qItems[0].name) || 'Container Solution',
+        product_size: ps.size || '',
+        product_category: ps.category || '',
+        condition: ps.condition || '',
+        features: ps.features || [],
+        total: quote.total || 0,
+        line_items: qItems.map(i => ({ name: i.name, amount: (i.unit_price || 0) * (i.qty || 1) })),
+        delivery_address: quote.client_address || '',
+        delivery_notes: quote.delivery ? (quote.delivery.method || '') : '',
+        delivery_included: true,
+        project_summary: quote.notes || '',
+      };
+      body.brand_key = quote.brand_key || 'outback';
+      body.send_email = false;
+      body.client_email = null;
+      createdBy = 'Workflow Auto-Generation';
+    } else {
+      user = await base44.auth.me();
+      if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      if (user.role !== 'admin') return Response.json({ error: 'Forbidden - admin only' }, { status: 403 });
+      createdBy = user.full_name || user.email || 'Admin';
+    }
+
     const { brand_key, send_email, client_email } = body;
     const data = body.data || body;
 
@@ -586,8 +620,9 @@ Generate the following content for a premium construction proposal. Be persuasiv
     }
 
     // Save document record for history log
+    let generatedDocId = null;
     try {
-      await base44.asServiceRole.entities.GeneratedDocument.create({
+      const genDoc = await base44.asServiceRole.entities.GeneratedDocument.create({
         document_type: 'proposal',
         document_number: proposalNumber,
         brand_key: brandKey,
@@ -600,9 +635,22 @@ Generate the following content for a premium construction proposal. Be persuasiv
         email_sent_date: emailed ? new Date().toISOString() : '',
         email_subject: emailSubject,
         email_body: emailBody,
-        created_by_name: user.full_name || user.email || 'Admin',
+        created_by_name: createdBy,
       });
+      generatedDocId = genDoc.id;
     } catch (e) {}
+
+    // If called from workflow, update QuoteRecord with proposal info
+    if (body.quote_record_id) {
+      try {
+        await base44.asServiceRole.entities.QuoteRecord.update(body.quote_record_id, {
+          proposal_number: proposalNumber,
+          proposal_pdf_url: fileUrl,
+          proposal_document_id: generatedDocId,
+          proposal_status: 'generated',
+        });
+      } catch (e) {}
+    }
 
     return Response.json({
       success: true,

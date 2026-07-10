@@ -1,0 +1,66 @@
+{
+  "name": "Send Approved Proposal & Follow-Up Reminder",
+  "description": "When admin approves a proposal (QuoteRecord proposal_status changes to 'approved'), emails the proposal PDF to the client, then waits 3 days and sends a follow-up reminder to the sales team.",
+  "trigger": {
+    "condition": "${ .trigger.data.proposal_status == \"approved\" and .trigger.old_data.proposal_status != \"approved\" }",
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "QuoteRecord",
+      "events": [
+        "update"
+      ]
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "proposal_approval_followup",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "send_proposal_email": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "sendProposalEmail",
+            "args": {
+              "quote_record_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "wait_3_days",
+          "x-base44": {
+            "title": "Email proposal to client",
+            "description": "Send approved PDF"
+          }
+        }
+      },
+      {
+        "wait_3_days": {
+          "wait": "P3D",
+          "then": "create_followup",
+          "x-base44": {
+            "title": "Wait 3 days",
+            "description": "Before follow-up reminder"
+          }
+        }
+      },
+      {
+        "create_followup": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "createFollowupReminder",
+            "args": {
+              "quote_record_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Send follow-up reminder",
+            "description": "Alert sales team"
+          }
+        }
+      }
+    ]
+  }
+}
