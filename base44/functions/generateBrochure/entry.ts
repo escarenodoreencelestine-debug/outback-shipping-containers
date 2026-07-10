@@ -25,6 +25,17 @@ function getBrandColors(brandKey) {
   return { CHARCOAL: [21, 21, 21], RED: [193, 18, 31], YELLOW: [255, 213, 0] };
 }
 
+function drawOutbackBadge(doc, x, y, w, h, RED) {
+  const YELLOW = [255, 213, 0];
+  doc.setFillColor(...RED); doc.rect(x, y, w, h, 'F');
+  const inset = Math.max(0.8, w * 0.09);
+  doc.setDrawColor(...YELLOW); doc.setLineWidth(0.3);
+  doc.rect(x + inset, y + inset, w - 2 * inset, h - 2 * inset);
+  doc.setFillColor(...YELLOW); doc.rect(x, y + h - Math.max(0.5, h * 0.06), w, Math.max(0.5, h * 0.06), 'F');
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(w * 0.8);
+  doc.text('OC', x + w / 2, y + h * 0.65, { align: 'center' });
+}
+
 async function buildBrochurePDF({ product, company, brandKey }) {
   const colors = getBrandColors(brandKey);
   const CHARCOAL = colors.CHARCOAL;
@@ -66,12 +77,7 @@ async function buildBrochurePDF({ product, company, brandKey }) {
   if (company._logoData) {
     try { doc.addImage(company._logoData.data, company._logoData.format, 13, 20, 20, 20); } catch {}
   } else {
-    doc.setFillColor(...RED);
-    doc.rect(14, 22, 16, 16, 'F');
-    doc.setTextColor(...WHITE);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13);
-    doc.text(logoText, 22, 32, { align: 'center' });
+    drawOutbackBadge(doc, 14, 22, 16, 16, RED);
   }
 
   // Company name
@@ -149,9 +155,7 @@ async function buildBrochurePDF({ product, company, brandKey }) {
   // Page 2 header
   doc.setFillColor(...CHARCOAL); doc.rect(0, 0, 210, 30, 'F');
   doc.setFillColor(...RED); doc.rect(0, 0, 210, 3, 'F');
-  doc.setFillColor(...RED); doc.rect(14, 9, 12, 12, 'F');
-  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
-  doc.text(logoText, 20, 17, { align: 'center' });
+  drawOutbackBadge(doc, 14, 9, 12, 12, RED);
   doc.setFontSize(12); doc.text(companyName, 30, 14);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(180, 180, 180);
   doc.text('PRODUCT BROCHURE', 196, 14, { align: 'right' });
@@ -238,9 +242,7 @@ async function buildBrochurePDF({ product, company, brandKey }) {
   doc.addPage();
   doc.setFillColor(...CHARCOAL); doc.rect(0, 0, 210, 30, 'F');
   doc.setFillColor(...RED); doc.rect(0, 0, 210, 3, 'F');
-  doc.setFillColor(...RED); doc.rect(14, 9, 12, 12, 'F');
-  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
-  doc.text(logoText, 20, 17, { align: 'center' });
+  drawOutbackBadge(doc, 14, 9, 12, 12, RED);
   doc.setFontSize(12); doc.text(companyName, 30, 14);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(180, 180, 180);
   doc.text('TECHNICAL SPECIFICATIONS', 196, 14, { align: 'right' });
@@ -330,9 +332,7 @@ async function buildBrochurePDF({ product, company, brandKey }) {
   doc.setFillColor(...RED); doc.rect(0, 0, 210, 4, 'F');
 
   // Logo
-  doc.setFillColor(...RED); doc.rect(14, 22, 16, 16, 'F');
-  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
-  doc.text(logoText, 22, 32, { align: 'center' });
+  drawOutbackBadge(doc, 14, 22, 16, 16, RED);
   doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold');
   doc.setFontSize(brandKey === 'leaselane' ? 16 : 22);
   if (brandKey === 'leaselane') {

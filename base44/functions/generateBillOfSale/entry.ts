@@ -12,13 +12,22 @@ function refOf(p) {
   return p.container_id || (p.id ? p.id.slice(-8).toUpperCase() : 'N/A');
 }
 
+function drawOutbackBadge(doc, x, y, w, h, RED) {
+  const YELLOW = [255, 213, 0];
+  doc.setFillColor(...RED); doc.rect(x, y, w, h, 'F');
+  const inset = Math.max(0.8, w * 0.09);
+  doc.setDrawColor(...YELLOW); doc.setLineWidth(0.3);
+  doc.rect(x + inset, y + inset, w - 2 * inset, h - 2 * inset);
+  doc.setFillColor(...YELLOW); doc.rect(x, y + h - Math.max(0.5, h * 0.06), w, Math.max(0.5, h * 0.06), 'F');
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(w * 0.8);
+  doc.text('OC', x + w / 2, y + h * 0.65, { align: 'center' });
+}
+
 function header(doc, title, ref) {
   doc.setFillColor(...CHARCOAL); doc.rect(0, 0, 210, 32, 'F');
   doc.setFillColor(...RED); doc.rect(0, 0, 210, 4, 'F');
   doc.setFillColor(...YELLOW); doc.rect(0, 4, 80, 1.5, 'F');
-  doc.setFillColor(...RED); doc.rect(14, 10, 12, 12, 'F');
-  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
-  doc.text('OC', 20, 18, { align: 'center' });
+  drawOutbackBadge(doc, 14, 10, 12, 12, RED);
   doc.setFontSize(13); doc.text('OUTBACK', 30, 16);
   doc.setFontSize(6.5); doc.setTextColor(...YELLOW); doc.text('SHIPPING CONTAINERS', 30, 21);
   doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);

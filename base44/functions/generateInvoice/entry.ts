@@ -25,6 +25,17 @@ function getBrandColors(brandKey) {
   return { CHARCOAL: [21, 21, 21], RED: [193, 18, 31], YELLOW: [255, 213, 0] };
 }
 
+function drawOutbackBadge(doc, x, y, w, h, RED) {
+  const YELLOW = [255, 213, 0];
+  doc.setFillColor(...RED); doc.rect(x, y, w, h, 'F');
+  const inset = Math.max(0.8, w * 0.09);
+  doc.setDrawColor(...YELLOW); doc.setLineWidth(0.3);
+  doc.rect(x + inset, y + inset, w - 2 * inset, h - 2 * inset);
+  doc.setFillColor(...YELLOW); doc.rect(x, y + h - Math.max(0.5, h * 0.06), w, Math.max(0.5, h * 0.06), 'F');
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(w * 0.8);
+  doc.text('OC', x + w / 2, y + h * 0.65, { align: 'center' });
+}
+
 const LIGHT_GRAY = [248, 249, 250];
 const MUTED = [108, 117, 125];
 const WHITE = [255, 255, 255];
@@ -39,9 +50,7 @@ function header(doc, company, brandKey, invoiceNum) {
   if (company._logoData) {
     try { doc.addImage(company._logoData.data, company._logoData.format, 13, 9, 18, 18); } catch {}
   } else {
-    doc.setFillColor(...c.RED); doc.rect(14, 10, 14, 14, 'F');
-    doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
-    doc.text(company.logo_text || (brandKey === 'leaselane' ? 'LL' : 'OC'), 21, 19, { align: 'center' });
+    drawOutbackBadge(doc, 14, 10, 14, 14, c.RED);
   }
   // Company name
   doc.setFontSize(brandKey === 'leaselane' ? 14 : 16);

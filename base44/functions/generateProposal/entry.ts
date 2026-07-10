@@ -25,6 +25,17 @@ function getBrandColors(brandKey) {
   return { CHARCOAL: [21, 21, 21], RED: [193, 18, 31], YELLOW: [255, 213, 0] };
 }
 
+function drawOutbackBadge(doc, x, y, w, h, RED) {
+  const YELLOW = [255, 213, 0];
+  doc.setFillColor(...RED); doc.rect(x, y, w, h, 'F');
+  const inset = Math.max(0.8, w * 0.09);
+  doc.setDrawColor(...YELLOW); doc.setLineWidth(0.3);
+  doc.rect(x + inset, y + inset, w - 2 * inset, h - 2 * inset);
+  doc.setFillColor(...YELLOW); doc.rect(x, y + h - Math.max(0.5, h * 0.06), w, Math.max(0.5, h * 0.06), 'F');
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(w * 0.8);
+  doc.text('OC', x + w / 2, y + h * 0.65, { align: 'center' });
+}
+
 const LIGHT_GRAY = [248, 249, 250];
 const MUTED = [108, 117, 125];
 const WHITE = [255, 255, 255];
@@ -45,10 +56,7 @@ function header(doc, company, brandKey, proposalNum) {
   if (company._logoData) {
     try { doc.addImage(company._logoData.data, company._logoData.format, 16, 9, 20, 20); } catch {}
   } else {
-    doc.setFillColor(...c.RED); doc.rect(16, 11, 18, 18, 'F');
-    doc.setDrawColor(...c.YELLOW); doc.setLineWidth(0.6); doc.rect(16.5, 11.5, 17, 17);
-    doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
-    doc.text(logoText, 25, 23, { align: 'center' });
+    drawOutbackBadge(doc, 16, 11, 18, 18, c.RED);
   }
 
   // Company name
@@ -85,9 +93,7 @@ function footer(doc, page, company, brandKey, proposalNum) {
   if (company._logoData) {
     try { doc.addImage(company._logoData.data, company._logoData.format, 16, 281, 9, 9); } catch {}
   } else {
-    doc.setFillColor(...c.RED); doc.rect(16, 283, 7, 7, 'F');
-    doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(5);
-    doc.text(logoText, 19.5, 287.8, { align: 'center' });
+    drawOutbackBadge(doc, 16, 283, 7, 7, c.RED);
   }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(...WHITE);
   doc.text((company.company_name || '').toUpperCase(), 26, 285);
