@@ -24,15 +24,17 @@ const CTA_IMAGE = 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c
 const DELIVERY_TRUCK_IMAGE = 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/2a769865f_generated_image.png';
 const STATS_BG_IMAGE = 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/9d50fcaa1_generated_image.png';
 
-// Manual fallback images for categories where auto-selected product images
-// are unavailable. Auto-selected product images always take priority.
+// Unique generated cover images — one per category, all professionally branded.
+// These take priority over auto-selected product images for consistent, distinct covers.
 const CATEGORY_IMAGES = {
-  'shipping-containers': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/141271bf7_generated_39935489.png',
-  'container-offices': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/6e9790741_generated_54523d09.png',
-  'container-homes': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/7bedb2958_generated_3de7fbe4.png',
-  'refrigerated-containers': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/e626c3074_generated_4cef5cb8.png',
-  'container-pools': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/5785fc133_generated_2b05b5f8.png',
-  'open-side': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/9b4c0ead1_generated_70333b4a.png',
+  'shipping-containers': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/0231d947b_generated_image.png',
+  'container-homes': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/831f722bb_generated_image.png',
+  'container-offices': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/9ae64b56b_generated_image.png',
+  'container-pools': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/61bfdd4b8_generated_image.png',
+  'refrigerated-containers': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/5b95cc833_generated_image.png',
+  'open-side': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/80a71f540_generated_image.png',
+  'double-door-containers': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/1f65f19e5_generated_image.png',
+  'custom-containers': 'https://media.base44.com/images/public/6a4f6e9d6f3fbfde34975c08/1727925c9_generated_image.png',
 };
 
 export default function Home() {

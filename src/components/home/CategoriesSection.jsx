@@ -43,8 +43,8 @@ export default function CategoriesSection({ categoryImages }) {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
             {visible.map((cat, i) => {
-              // Auto-selected product image takes priority; manual override is fallback
-              const image = cat.representativeImage || categoryImages?.[cat.slug];
+              // Unique generated category cover takes priority; product image is fallback
+              const image = categoryImages?.[cat.slug] || cat.representativeImage;
               return (
                 <motion.div
                   key={cat.slug}

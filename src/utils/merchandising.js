@@ -38,15 +38,16 @@ export const HOMEPAGE_CATEGORIES = [
 
 function matchesCategory(product, categoryName) {
   const text = productText(product);
+  const kind = getProductKind(product);
   switch (categoryName) {
     case 'Shipping Containers':
-      return (text.includes('shipping') || text.includes('storage')) && !isSpecialType(text);
+      return kind === 'container' && !isSpecialType(text);
     case 'Container Homes':
-      return text.includes('home') || text.includes('house') || text.includes('cabin') || text.includes('dwelling') || text.includes('living');
+      return kind === 'home';
     case 'Container Offices':
-      return text.includes('office') || text.includes('canteen') || text.includes('workspace');
+      return kind === 'office';
     case 'Container Pools':
-      return text.includes('pool') || text.includes('swim');
+      return kind === 'pool';
     case 'Refrigerated Containers':
       return text.includes('reefer') || text.includes('refrig');
     case 'Open Side Containers':
@@ -54,7 +55,7 @@ function matchesCategory(product, categoryName) {
     case 'Double Door Containers':
       return text.includes('double door');
     case 'Custom Containers':
-      return text.includes('custom') || text.includes('modular');
+      return kind === 'custom';
     default:
       return false;
   }
