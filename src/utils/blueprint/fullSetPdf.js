@@ -8,8 +8,6 @@
    revision numbering, and classification markings.
    ============================================================ */
 
-import { getContainerSpecs } from '@/utils/containerSpecs';
-
 const PAGE_W = 2460; // 820 * 3 (matches SVG aspect)
 const PAGE_H = 1740; // 580 * 3
 
@@ -100,7 +98,7 @@ function pageFooter(doc, pageNum, totalPages, containerId, rev) {
 }
 
 // ── COVER PAGE ──
-function drawCoverPage(doc, blueprints, product, containerId, specs) {
+function drawCoverPage(doc, blueprints, product, containerId) {
   // White background
   setFill(doc, WHITE);
   rect(doc, 0, 0, PAGE_W, PAGE_H, 'F');
@@ -501,18 +499,17 @@ export async function downloadFullBlueprintSetPdf(blueprints, product, container
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'px', format: [PAGE_W, PAGE_H] });
 
-  const specs = getContainerSpecs(product);
   const totalSheets = blueprints.length;
   const totalPages = 1 + totalSheets + 1; // cover + sheets + legal
   const rev = '1.0';
 
   // Page 1: Cover
-  drawCoverPage(pdf, blueprints, product, containerId, specs);
+  drawCoverPage(pdf, blueprints, product, containerId);
   pageFooter(pdf, 1, totalPages, containerId, rev);
 
   // Pages 2–N: Blueprint sheets
   for (let i = 0; i < blueprints.length; i++) {
-    pdf.addPage([PAGE_W, PAGE_H], 'landscape');
+    pdf.addPage();
     const png = await renderSvgToPng(blueprints[i].svg);
     pdf.addImage(png, 'PNG', 0, 0, PAGE_W, PAGE_H);
     drawSheetTitleBlock(pdf, blueprints[i], i + 1, totalSheets, containerId);
@@ -520,7 +517,7 @@ export async function downloadFullBlueprintSetPdf(blueprints, product, container
   }
 
   // Final page: Legal
-  pdf.addPage([PAGE_W, PAGE_H], 'landscape');
+  pdf.addPage();
   drawLegalPage(pdf, blueprints, product, containerId, totalPages);
   pageFooter(pdf, totalPages, totalPages, containerId, rev);
 

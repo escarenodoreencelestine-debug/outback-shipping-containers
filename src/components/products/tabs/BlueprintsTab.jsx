@@ -37,7 +37,7 @@ export default function BlueprintsTab({ product }) {
     try {
       await downloadFullBlueprintSetPdf(blueprints, product, containerId);
     } catch (e) {
-      // silent fallback
+      console.error('Blueprint set download failed:', e);
     } finally {
       setDownloadingAll(false);
     }
