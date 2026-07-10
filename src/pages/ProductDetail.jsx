@@ -23,6 +23,7 @@ import DeliveryTab from '@/components/products/tabs/DeliveryTab';
 import WarrantyTab from '@/components/products/tabs/WarrantyTab';
 import ReviewsTab from '@/components/products/tabs/ReviewsTab';
 import FAQTab from '@/components/products/tabs/FAQTab';
+import BlueprintsTab from '@/components/products/tabs/BlueprintsTab';
 import EngineeringDownloads from '@/components/products/EngineeringDownloads';
 import { useRecentlyViewed } from '@/lib/cartStore';
 import {
@@ -83,7 +84,7 @@ export default function ProductDetail() {
   const reviewSummary = (product.rating > 0) ? { avg: product.rating, count: product.review_count || 0 } : null;
   const seo = generateSEO(product, reviewSummary);
 
-  const TAB_LIST = ['Description', 'Specifications', 'Site Prep', 'Delivery', 'Warranty', 'Reviews', 'FAQs'];
+  const TAB_LIST = ['Description', 'Specifications', 'Site Prep', 'Delivery', 'Warranty', 'Reviews', 'FAQs', 'Blueprints'];
 
   return (
     <div className="bg-outback-concrete min-h-screen">
@@ -173,6 +174,7 @@ export default function ProductDetail() {
           <TabsContent value="warranty" className="p-6 md:p-8"><WarrantyTab warranty={warranty} /></TabsContent>
           <TabsContent value="reviews" className="p-6 md:p-8"><ReviewsTab product={product} /></TabsContent>
           <TabsContent value="faqs" className="p-6 md:p-8"><FAQTab faqs={faqs} /></TabsContent>
+          <TabsContent value="blueprints" className="p-6 md:p-8"><BlueprintsTab product={product} /></TabsContent>
         </Tabs>
       </div>
 
