@@ -41,6 +41,7 @@ import AdminCategories from '@/pages/admin/AdminCategories';
 import AdminContacts from '@/pages/admin/AdminContacts';
 import AdminSubscribers from '@/pages/admin/AdminSubscribers';
 import AdminFinderSubmissions from '@/pages/admin/AdminFinderSubmissions';
+import AdminQuotes from '@/pages/admin/AdminQuotes';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -111,6 +112,7 @@ const AuthenticatedApp = () => {
         <Route path="contacts" element={<AdminContacts />} />
         <Route path="subscribers" element={<AdminSubscribers />} />
         <Route path="finder-leads" element={<AdminFinderSubmissions />} />
+        <Route path="quotes" element={<AdminQuotes />} />
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>

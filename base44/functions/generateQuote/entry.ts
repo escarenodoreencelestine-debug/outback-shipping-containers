@@ -1,0 +1,404 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { jsPDF } from 'npm:jspdf@4.2.1';
+
+const CHARCOAL = [30, 30, 30];
+const RED = [226, 11, 19];
+const LIGHT_GRAY = [248, 249, 250];
+const MUTED = [108, 117, 125];
+const WHITE = [255, 255, 255];
+const GREEN = [26, 122, 26];
+
+function header(doc, company, quoteNum) {
+  doc.setFillColor(...CHARCOAL); doc.rect(0, 0, 210, 36, 'F');
+  doc.setFillColor(...RED); doc.rect(0, 0, 210, 4, 'F');
+  doc.setFillColor(...RED); doc.rect(14, 10, 14, 14, 'F');
+  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+  doc.text(company.logo_text || 'LL', 21, 19, { align: 'center' });
+  doc.setFontSize(14); doc.text(company.name || 'LEASE LANE CONTAINERS LLC', 32, 16);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(180, 180, 180);
+  doc.text(company.address || '', 32, 21);
+  doc.text((company.phone || '') + '  |  ' + (company.email || ''), 32, 25);
+  doc.setTextColor(...WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+  doc.text('QUOTATION', 196, 16, { align: 'right' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(180, 180, 180);
+  doc.text('Quote #: ' + quoteNum, 196, 22, { align: 'right' });
+}
+
+function footer(doc, page, company, quoteNum) {
+  doc.setDrawColor(...CHARCOAL); doc.setLineWidth(0.2); doc.line(14, 282, 196, 282);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...MUTED);
+  doc.text((company.name || '') + '  |  ' + (company.address || '') + '  |  ' + (company.phone || '') + '  |  ' + (company.email || ''), 105, 287, { align: 'center' });
+  doc.text('Quote ' + quoteNum + '  |  Page ' + page, 196, 287, { align: 'right' });
+}
+
+function makePager(doc, company, quoteNum) {
+  let page = 1;
+  return {
+    page: () => page,
+    ensure: (y, need) => {
+      if (y + need > 276) {
+        footer(doc, page, company, quoteNum);
+        doc.addPage();
+        page++;
+        header(doc, company, quoteNum);
+        return 42;
+      }
+      return y;
+    },
+  };
+}
+
+function sectionTitle(doc, y, text) {
+  doc.setFillColor(...RED); doc.rect(14, y - 3.5, 3, 3.5, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...CHARCOAL);
+  doc.text(text, 20, y);
+  return y + 6;
+}
+
+function keyValue(doc, y, label, value, pager) {
+  y = pager.ensure(y, 6);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+  doc.text(label, 16, y);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
+  const lines = doc.splitTextToSize(String(value || '-'), 110);
+  lines.forEach((line, i) => {
+    if (i > 0) { y = pager.ensure(y, 5); y += 4.5; }
+    doc.text(line, 70, y);
+  });
+  return y + 6;
+}
+
+function bulletList(doc, y, items, pager) {
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...CHARCOAL);
+  items.forEach(it => {
+    const lines = doc.splitTextToSize(String(it), 172);
+    lines.forEach(line => {
+      y = pager.ensure(y, 5);
+      doc.setFillColor(...RED); doc.circle(16, y - 1.2, 0.7, 'F');
+      doc.text(line, 20, y);
+      y += 4.5;
+    });
+    y += 1.5;
+  });
+  return y;
+}
+
+function paragraph(doc, y, text, pager) {
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(60, 60, 60);
+  const lines = doc.splitTextToSize(text, 182);
+  lines.forEach(line => { y = pager.ensure(y, 5); doc.text(line, 14, y); y += 4.5; });
+  return y + 2;
+}
+
+function buildQuotePDF(data) {
+  const company = data.company || {};
+  const client = data.client || {};
+  const items = data.items || [];
+  const delivery = data.delivery || {};
+  const quoteNum = data.quote_number || ('LLC-Q-' + Date.now().toString().slice(-6));
+  const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const validDays = data.validity_days || 30;
+  const validUntil = new Date(Date.now() + validDays * 86400000).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  header(doc, company, quoteNum);
+  const pager = makePager(doc, company, quoteNum);
+
+  let y = 44;
+
+  // QUOTE title
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.setTextColor(...CHARCOAL);
+  doc.text('QUOTATION', 14, y);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+  doc.text('Date: ' + today, 196, y - 4, { align: 'right' });
+  doc.text('Valid Until: ' + validUntil, 196, y + 1, { align: 'right' });
+  y += 12;
+
+  // Two-column: Client info + Company info
+  y = pager.ensure(y, 30);
+  doc.setFillColor(...LIGHT_GRAY); doc.rect(14, y - 4, 88, 26, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...RED);
+  doc.text('PREPARED FOR', 18, y);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...CHARCOAL);
+  doc.text(client.name || '-', 18, y + 5);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+  if (client.phone) doc.text(client.phone, 18, y + 10);
+  if (client.email) { const el = doc.splitTextToSize(client.email, 80); doc.text(el[0], 18, y + 14); }
+  if (client.address) {
+    const al = doc.splitTextToSize(client.address, 80);
+    al.forEach((line, i) => { if (i < 2) doc.text(line, 18, y + 18 + i * 3.5); });
+  }
+  doc.setFillColor(...LIGHT_GRAY); doc.rect(108, y - 4, 88, 26, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...RED);
+  doc.text('PREPARED BY', 112, y);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...CHARCOAL);
+  doc.text(company.name || '-', 112, y + 5);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+  doc.text((company.founder_name || '') + ', ' + (company.founder_title || ''), 112, y + 10);
+  if (company.phone) doc.text(company.phone, 112, y + 14);
+  if (company.email) { const el = doc.splitTextToSize(company.email, 80); doc.text(el[0], 112, y + 18); }
+  y += 30;
+
+  // Line items table header
+  y = sectionTitle(doc, y, 'QUOTED ITEMS');
+  y = pager.ensure(y, 8);
+  doc.setFillColor(...CHARCOAL); doc.rect(14, y - 4, 182, 8, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...WHITE);
+  doc.text('DESCRIPTION', 18, y + 1);
+  doc.text('QTY', 140, y + 1, { align: 'center' });
+  doc.text('UNIT PRICE', 165, y + 1, { align: 'right' });
+  doc.text('TOTAL', 192, y + 1, { align: 'right' });
+  y += 8;
+
+  // Line items - simplified like Bill of Sale
+  items.forEach((item, idx) => {
+    const qty = item.qty || 1;
+    const unitPrice = item.unit_price || 0;
+    const lineTotal = unitPrice * qty;
+    const nameLines = doc.splitTextToSize(item.name || 'Item', 115);
+    const blockHeight = 10 + nameLines.length * 4.5;
+    y = pager.ensure(y, blockHeight);
+    if (idx % 2 === 1) { doc.setFillColor(...LIGHT_GRAY); doc.rect(14, y - 4, 182, blockHeight, 'F'); }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
+    doc.text((idx + 1) + '. ' + item.name, 18, y + 1);
+    if (item.description) {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...MUTED);
+      const dl = doc.splitTextToSize(item.description, 115);
+      dl.forEach((line, i) => { doc.text(line, 18, y + 6 + i * 4); });
+    }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CHARCOAL);
+    doc.text(String(qty), 140, y + 1, { align: 'center' });
+    doc.text('$' + unitPrice.toLocaleString(), 165, y + 1, { align: 'right' });
+    doc.setTextColor(...RED);
+    doc.text('$' + lineTotal.toLocaleString(), 192, y + 1, { align: 'right' });
+    y += blockHeight;
+  });
+
+  // Totals
+  y = pager.ensure(y, 10);
+  const subtotal = items.reduce((s, i) => s + (i.unit_price || 0) * (i.qty || 1), 0);
+  const shippingCost = data.shipping_cost || 0;
+  const discount = data.discount || 0;
+  const tax = data.tax || 0;
+  const total = data.total || (subtotal + shippingCost - discount + tax);
+
+  const tx = 120;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...MUTED);
+  doc.text('Subtotal', tx, y); doc.setTextColor(...CHARCOAL);
+  doc.text('$' + subtotal.toLocaleString(), 192, y, { align: 'right' }); y += 5;
+  doc.setTextColor(...MUTED); doc.text('Shipping', tx, y);
+  if (shippingCost > 0) {
+    doc.setTextColor(...CHARCOAL); doc.text('$' + shippingCost.toLocaleString(), 192, y, { align: 'right' });
+  } else {
+    doc.setTextColor(...GREEN); doc.setFont('helvetica', 'bold'); doc.text('FREE', 192, y, { align: 'right' });
+  }
+  y += 5;
+  if (discount > 0) {
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(...MUTED); doc.text('Discount', tx, y);
+    doc.setTextColor(...GREEN); doc.text('-$' + discount.toLocaleString(), 192, y, { align: 'right' }); y += 5;
+  }
+  if (tax > 0) {
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(...MUTED); doc.text('Tax', tx, y); doc.setTextColor(...CHARCOAL);
+    doc.text('$' + tax.toLocaleString(), 192, y, { align: 'right' }); y += 5;
+  }
+  y = pager.ensure(y, 12);
+  doc.setFillColor(...RED); doc.rect(120, y - 4, 76, 10, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...WHITE);
+  doc.text('TOTAL', 124, y + 2);
+  doc.setFontSize(13);
+  doc.text('$' + total.toLocaleString(), 192, y + 2, { align: 'right' });
+  y += 14;
+
+  // Payment terms
+  y = sectionTitle(doc, y, 'PAYMENT TERMS');
+  y = paragraph(doc, y, data.payment_terms || 'Payment via wire transfer / bank transfer. Full payment is required prior to production and delivery scheduling.', pager);
+  y += 2;
+
+  // Delivery
+  if (delivery.method || delivery.estimated_arrival) {
+    y = sectionTitle(doc, y, 'DELIVERY');
+    if (delivery.method) y = keyValue(doc, y, 'Delivery Method', delivery.method, pager);
+    if (delivery.handling_days) y = keyValue(doc, y, 'Order Handling', delivery.handling_days, pager);
+    if (delivery.transit_days) y = keyValue(doc, y, 'Transit Time', delivery.transit_days, pager);
+    if (delivery.estimated_arrival) y = keyValue(doc, y, 'Estimated Arrival', delivery.estimated_arrival, pager);
+    if (client.address) y = keyValue(doc, y, 'Delivery Address', client.address, pager);
+    y += 2;
+  }
+
+  // Product specifications
+  const itemWithSpecs = items.find(i => i.specifications && i.specifications.length);
+  if (itemWithSpecs) {
+    y = sectionTitle(doc, y, 'PRODUCT SPECIFICATIONS');
+    itemWithSpecs.specifications.forEach(spec => {
+      y = keyValue(doc, y, spec[0], spec[1], pager);
+    });
+    y += 2;
+  }
+
+  // Included items
+  const itemWithIncluded = items.find(i => i.included_items && i.included_items.length);
+  if (itemWithIncluded) {
+    y = sectionTitle(doc, y, 'WHAT IS INCLUDED');
+    y = bulletList(doc, y, itemWithIncluded.included_items, pager);
+    y += 2;
+  }
+
+  // Key benefits
+  const itemWithBenefits = items.find(i => i.key_benefits && i.key_benefits.length);
+  if (itemWithBenefits) {
+    y = sectionTitle(doc, y, 'KEY BENEFITS');
+    y = bulletList(doc, y, itemWithBenefits.key_benefits, pager);
+    y += 2;
+  }
+
+  // Not included
+  const itemWithExcluded = items.find(i => i.not_included && i.not_included.length);
+  if (itemWithExcluded) {
+    y = sectionTitle(doc, y, 'NOT INCLUDED');
+    y = bulletList(doc, y, itemWithExcluded.not_included, pager);
+    y += 2;
+  }
+
+  // Notes
+  if (data.notes) {
+    y = sectionTitle(doc, y, 'ADDITIONAL NOTES');
+    y = paragraph(doc, y, data.notes, pager);
+    y += 2;
+  }
+
+  // Terms & conditions
+  y = sectionTitle(doc, y, 'TERMS & CONDITIONS');
+  y = bulletList(doc, y, [
+    'This quotation is valid for ' + validDays + ' days from the date of issue.',
+    'Prices are quoted in USD and are subject to change after the validity period.',
+    'Delivery timeline begins after payment confirmation and production scheduling.',
+    'Site preparation (foundation, utility connections, offloading equipment) is the responsibility of the buyer unless otherwise stated.',
+    'Once approved, an official invoice will be issued with wire transfer instructions.',
+    'Production and delivery slots are reserved only after invoice payment is confirmed.',
+    (company.name || 'The Company') + ' reserves the right to modify specifications due to material availability or manufacturer updates.',
+  ], pager);
+  y += 4;
+
+  // Acceptance block
+  y = pager.ensure(y, 26);
+  doc.setDrawColor(...CHARCOAL); doc.setLineWidth(0.3);
+  doc.line(20, y, 95, y);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+  doc.text('Customer Signature', 20, y + 5);
+  doc.text('Date', 80, y + 5);
+  doc.line(115, y, 190, y);
+  doc.text((company.founder_name || '') + ' - ' + (company.founder_title || ''), 115, y + 5);
+  doc.text(company.name || '', 115, y + 9);
+
+  // Confidentiality notice
+  y = pager.ensure(y, 14);
+  y += 4;
+  doc.setFont('helvetica', 'italic'); doc.setFontSize(6.5); doc.setTextColor(...MUTED);
+  const confText = 'CONFIDENTIALITY NOTICE: This quotation and any accompanying documents are confidential and intended solely for the use of the individual or entity to whom they are addressed. Unauthorized review, use, disclosure, or distribution is prohibited.';
+  const confLines = doc.splitTextToSize(confText, 182);
+  confLines.forEach(line => { y = pager.ensure(y, 4); doc.text(line, 14, y); y += 3.5; });
+
+  // Business identifiers
+  y = pager.ensure(y, 10);
+  y += 2;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...MUTED);
+  if (company.duns) doc.text('D-U-N-S #: ' + company.duns, 14, y);
+  if (company.ein) doc.text('EIN: ' + company.ein, 70, y);
+  if (company.website) doc.text('Web: ' + company.website, 110, y);
+
+  footer(doc, pager.page(), company, quoteNum);
+  return doc;
+}
+
+function quoteEmailHtml({ data, company, client, quoteNum, total, downloadUrl }) {
+  const items = (data.items || []).map(i =>
+    '<tr>' +
+    '<td style="padding:10px 12px;border:1px solid #e5e5e5;font-family:Arial,sans-serif;font-size:13px;color:#151515;">' + i.name + ' <span style="color:#888;">x' + (i.qty || 1) + '</span></td>' +
+    '<td style="padding:10px 12px;border:1px solid #e5e5e5;font-family:Arial,sans-serif;font-size:13px;color:#151515;text-align:right;font-weight:bold;">$' + (((i.unit_price || 0) * (i.qty || 1))).toLocaleString() + '</td>' +
+    '</tr>'
+  ).join('');
+
+  return '<div style="max-width:600px;margin:0 auto;font-family:Arial,sans-serif;">' +
+    '<div style="background:#1E1E1E;padding:20px;text-align:left;">' +
+    '<div style="display:inline-block;background:#E20B13;color:#fff;font-weight:bold;font-size:13px;padding:6px 10px;">' + (company.logo_text || 'LL') + '</div>' +
+    '<span style="color:#fff;font-weight:bold;font-size:14px;margin-left:10px;vertical-align:middle;">' + (company.name || 'LEASE LANE CONTAINERS LLC') + '</span>' +
+    '</div>' +
+    '<div style="height:3px;background:#E20B13;"></div>' +
+    '<div style="padding:24px;background:#ffffff;">' +
+    '<h1 style="font-size:20px;color:#1E1E1E;margin:0 0 8px;text-transform:uppercase;">Your Quotation</h1>' +
+    '<p style="color:#444;font-size:14px;line-height:1.6;margin:0 0 16px;">Hello ' + (client.name || 'Valued Customer') + ',<br><br>' +
+    'Thank you for your interest in ' + (company.name || 'Lease Lane Containers') + '. Please find your personalized quotation below.</p>' +
+    '<table style="width:100%;border-collapse:collapse;margin:0 0 16px;font-size:13px;color:#444;">' +
+    '<tr><td style="padding:4px 0;">Quote Number</td><td style="padding:4px 0;text-align:right;font-weight:bold;color:#1E1E1E;font-family:monospace;">' + quoteNum + '</td></tr>' +
+    '<tr><td style="padding:4px 0;">Date</td><td style="padding:4px 0;text-align:right;color:#1E1E1E;">' + new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) + '</td></tr>' +
+    '<tr><td style="padding:4px 0;">Valid For</td><td style="padding:4px 0;text-align:right;color:#1E1E1E;">' + (data.validity_days || 30) + ' Days</td></tr>' +
+    '</table>' +
+    '<h2 style="font-size:15px;color:#1E1E1E;text-transform:uppercase;margin:12px 0 10px;">Quoted Items</h2>' +
+    '<table style="width:100%;border-collapse:collapse;margin:0 0 20px;">' + items + '</table>' +
+    '<table style="width:100%;font-size:13px;color:#444;margin:0 0 8px;">' +
+    '<tr><td style="padding:3px 0;">Subtotal</td><td style="padding:3px 0;text-align:right;">$' + (data.items || []).reduce((s, i) => s + (i.unit_price || 0) * (i.qty || 1), 0).toLocaleString() + '</td></tr>' +
+    '<tr><td style="padding:3px 0;">Shipping</td><td style="padding:3px 0;text-align:right;color:#1a7a1a;font-weight:bold;">' + ((data.shipping_cost || 0) > 0 ? '$' + data.shipping_cost.toLocaleString() : 'FREE') + '</td></tr>' +
+    ((data.discount || 0) > 0 ? '<tr><td style="padding:3px 0;">Discount</td><td style="padding:3px 0;text-align:right;color:#1a7a1a;">-$' + data.discount.toLocaleString() + '</td></tr>' : '') +
+    '<tr><td style="padding:8px 0;font-weight:bold;color:#1E1E1E;font-size:15px;">Total</td><td style="padding:8px 0;text-align:right;font-weight:bold;color:#E20B13;font-size:18px;">$' + total.toLocaleString() + '</td></tr>' +
+    '</table>' +
+    '<div style="text-align:center;margin:24px 0;">' +
+    '<a href="' + downloadUrl + '" style="background:#E20B13;color:#fff;text-decoration:none;padding:14px 32px;font-family:Arial,sans-serif;font-size:13px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;display:inline-block;">Download Quote (PDF)</a>' +
+    '</div>' +
+    '<div style="background:#F8F9FA;border-left:4px solid #E20B13;padding:14px 16px;margin:16px 0;">' +
+    '<p style="font-family:Arial,sans-serif;font-size:12px;color:#444;line-height:1.7;margin:0;"><strong>Next Steps:</strong> Review the attached quotation. If you would like to proceed, simply reply to this email or call us. Once approved, we will issue your official invoice with wire transfer details and reserve your production and delivery schedule.</p>' +
+    '</div>' +
+    '<p style="color:#888;font-size:11px;line-height:1.5;margin:18px 0 0;">' + (company.name || 'Lease Lane Containers LLC') + ' &nbsp;|&nbsp; ' + (company.address || '') + '<br>' + (company.phone || '') + ' &nbsp;|&nbsp; ' + (company.email || '') + ' &nbsp;|&nbsp; ' + (company.website || '') + '</p>' +
+    '</div></div>';
+}
+
+Deno.serve(async (req) => {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.role !== 'admin') return Response.json({ error: 'Forbidden - admin only' }, { status: 403 });
+
+    const body = await req.json().catch(() => ({}));
+    const data = body;
+
+    if (!data.company || !data.client || !data.items || !data.items.length) {
+      return Response.json({ error: 'company, client, and items are required' }, { status: 400 });
+    }
+
+    const sendEmail = body.send_email === true;
+    const company = data.company;
+    const client = data.client;
+    const quoteNum = data.quote_number || ('LLC-Q-' + Date.now().toString().slice(-6));
+
+    const subtotal = data.items.reduce((s, i) => s + (i.unit_price || 0) * (i.qty || 1), 0);
+    const total = data.total || (subtotal + (data.shipping_cost || 0) - (data.discount || 0) + (data.tax || 0));
+
+    const doc = buildQuotePDF({ ...data, quote_number: quoteNum });
+    const pdfBytes = doc.output('arraybuffer');
+    const file = new File([new Uint8Array(pdfBytes)], 'Quote-' + quoteNum + '.pdf', { type: 'application/pdf' });
+    const upRes = await base44.asServiceRole.integrations.Core.UploadFile({ file });
+    const fileUrl = upRes.file_url;
+
+    let emailed = false;
+    if (sendEmail && client.email) {
+      const emailBody = quoteEmailHtml({ data, company, client, quoteNum, total, downloadUrl: fileUrl });
+      await base44.asServiceRole.integrations.Core.SendEmail({
+        to: client.email,
+        subject: 'Your Quotation ' + quoteNum + ' - ' + (company.name || 'Lease Lane Containers'),
+        body: emailBody,
+        from_name: company.name || 'Lease Lane Containers',
+      });
+      emailed = true;
+    }
+
+    return Response.json({
+      success: true,
+      file_url: fileUrl,
+      emailed,
+      quote_number: quoteNum,
+      total,
+    });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+});
