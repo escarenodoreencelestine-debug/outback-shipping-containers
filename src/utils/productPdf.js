@@ -34,6 +34,28 @@ export async function loadProductImage(url) {
   }
 }
 
+// Converts an SVG string to a PNG data URL via canvas — for embedding blueprint
+// diagrams in PDFs. Returns null if browser/canvas is unavailable.
+export async function svgToPng(svgString, width = 820, height = 580, scale = 2) {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+  return new Promise((resolve) => {
+    const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.onerror = () => resolve(null);
+    img.src = svgDataUrl;
+  });
+}
+
 // Draws a framed, aspect-preserved product image. Returns the new y cursor.
 export async function drawProductImage(doc, pager, url, y, fw = 182, fh = 64) {
   y = pager.ensure(y, fh + 8);

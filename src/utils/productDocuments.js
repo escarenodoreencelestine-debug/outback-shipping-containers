@@ -1,10 +1,11 @@
 import { jsPDF } from 'jspdf';
 import {
   header, footer, makePager, sectionTitle, keyValue, bulletList, paragraph, drawProductImage,
-  generateProductSpecSheet, generateProductBrochure,
+  generateProductSpecSheet, generateProductBrochure, svgToPng,
 } from '@/utils/productPdf';
 import { getProductKind } from '@/utils/productIntelligence';
 import { getContainerId } from '@/utils/productIdentity';
+import { getBlueprints } from '@/utils/blueprintGenerator';
 
 function refOf(product) { return getContainerId(product); }
 
@@ -582,149 +583,107 @@ async function genStampedPlans(product, specGroups) {
 }
 
 async function genBlueprint(product, specGroups) {
-  const kind = getProductKind(product);
-  const size = product.size || '20FT';
   const { doc, pager, y: y0 } = newDoc('PROFESSIONAL BLUEPRINT SET', product);
   let y = nameBlock(doc, pager, product, y0);
   y = factsBlock(doc, pager, product, y);
   y = await drawProductImage(doc, pager, product.images?.[0], y);
 
+  // Title block
   y = sectionTitle(doc, y, 'TITLE BLOCK');
   y = keyValue(doc, y, 'Drawing Set', 'Professional Blueprint Package');
   y = keyValue(doc, y, 'Scale', 'Not to scale — dimensioned for reference');
-  y = keyValue(doc, y, 'Sheet Count', kind === 'home' ? '4 sheets' : kind === 'office' ? '3 sheets' : '2 sheets');
+  const blueprints = getBlueprints(product);
+  y = keyValue(doc, y, 'Sheet Count', blueprints.length + ' sheets');
   y = keyValue(doc, y, 'Date', new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
   y = keyValue(doc, y, 'Prepared By', 'Outback Shipping Containers — Engineering Division');
   y += 2;
 
-  const isLarge = size === '40FT' || size === '45FT' || size === '53FT';
-
-  // Sheet 1: Floor Plan
-  y = pager.ensure(y, 14);
-  y = sectionTitle(doc, y, 'SHEET 1 — FLOOR PLAN');
-  y = paragraph(doc, y, `Plan view of ${product.name} showing room layout, door swings, and window placements. Dimensions are nominal and based on the ${size} container envelope.`, pager);
-  if (kind === 'pool') {
-    y = bulletList(doc, y, [
-      'Pool vessel with waterline marked.',
-      'Main drain location at deep end.',
-      'Skimmer and return jet positions.',
-      'Equipment pad: pump, filter, heater (where equipped).',
-      'Entry stairs/ladder at shallow end.',
-    ], pager);
-  } else if (kind === 'container') {
-    y = bulletList(doc, y, [
-      'Open storage/workspace — no interior partitions.',
-      'Double doors at one end (or both ends per model).',
-      'Optional vent positions marked.',
-      'Floor rated for distributed load per spec sheet.',
-    ], pager);
-  } else {
-    const zones = isLarge
-      ? (kind === 'office'
-        ? ['Reception (front)', 'Private Office', 'Meeting Room', 'Restroom (if equipped)']
-        : ['Living/Kitchen (open)', 'Bedroom 1', 'Bathroom (full)', 'Bedroom 2 / Office'])
-      : (kind === 'office'
-        ? ['Reception / Workspace', 'Private Office']
-        : ['Living / Kitchen', 'Bedroom', 'Bathroom']);
-    y = bulletList(doc, y, zones.map(z => `Zone: ${z}`), pager);
-    y = bulletList(doc, y, [
-      'Entry door + deadbolt at front elevation.',
-      'Interior doors: 30\u2033 minimum clear width.',
-      isLarge ? 'Sliding glass door to exterior (where equipped).' : 'Window openings per elevation drawings.',
-    ], pager);
-  }
+  // Drawing index
+  y = sectionTitle(doc, y, 'DRAWING INDEX');
+  blueprints.forEach((bp, i) => {
+    y = pager.ensure(y, 6);
+    y = keyValue(doc, y, 'Sheet ' + (i + 1), bp.title);
+  });
   y += 3;
 
-  // Sheet 2
-  y = pager.ensure(y, 14);
-  if (kind === 'home' || kind === 'office') {
-    y = sectionTitle(doc, y, 'SHEET 2 — ELECTRICAL LAYOUT');
-    y = bulletList(doc, y, [
-      `Main panel: ${isLarge ? '200A' : '100A'} breaker panel at utility inlet.`,
-      'Receptacles: every 12\u2032 per NEC 210.52; GFCI in kitchen, bath, exterior.',
-      'LED lighting rough-in throughout; dimmer switches where noted.',
-      'Dedicated circuit for HVAC mini-split.',
-      'Cat6 data cabling to structured enclosure (offices).',
-      'Smoke + CO detectors wired to dedicated circuit (homes).',
-    ], pager);
-    y += 3;
-
-    // Sheet 3
-    y = pager.ensure(y, 14);
-    y = sectionTitle(doc, y, 'SHEET 3 — PLUMBING / MECHANICAL');
-    if (kind === 'home') {
-      y = bulletList(doc, y, [
-        'Pex hot/cold supply to kitchen and bath stub-outs.',
-        'ABS drain/waste/vent for kitchen and bathroom group.',
-        'Shut-off valves at each fixture.',
-        'Water heater connection (electric or gas stub).',
-        'Cleanout at main drain exit for service.',
-        'HVAC: mini-split condensate drain to exterior.',
-      ], pager);
-    } else {
-      y = bulletList(doc, y, [
-        'HVAC mini-split: condenser pad + refrigerant line set.',
-        'Restroom rough-in (where equipped): Pex supply + ABS drain.',
-        'Condensate drain to exterior or approved drain.',
-        'Optional kitchenette rough-in per floor plan.',
-      ], pager);
-    }
-    y += 3;
-
-    if (kind === 'home') {
-      y = pager.ensure(y, 14);
-      y = sectionTitle(doc, y, 'SHEET 4 — STRUCTURAL DIAGRAM');
-      y = bulletList(doc, y, [
-        'Corten A/B steel frame, welded to ISO 1161 corner castings.',
-        '14-gauge corrugated wall panels.',
-        '28mm marine plywood floor on galvanized cross-members.',
-        'Roof: corrugated steel, watertight seams.',
-        'Insulation: closed-cell spray foam (R-13 to R-21 per wall).',
-        'Window/door headers: tube steel per engineer specification.',
-      ], pager);
-      y += 2;
-      y = paragraph(doc, y, 'All structural elements designed to meet IBC and local building code requirements. Site-specific conditions may require additional engineering review.', pager);
-    }
-  } else if (kind === 'pool') {
-    y = sectionTitle(doc, y, 'SHEET 2 — PLUMBING & FILTRATION');
-    y = bulletList(doc, y, [
-      '1.5\u2033 PVC supply line (pump to pool return).',
-      '2\u2033 PVC main drain line with anti-vortex cover.',
-      'Skimmer line to pump basket.',
-      'Backwash/waste line to approved drainage.',
-      'Heater loop with bypass valve (if equipped).',
-      'Equipment pad: pump, filter, heater, controls.',
-    ], pager);
-    y += 3;
-    y = sectionTitle(doc, y, 'SHEET 3 — STRUCTURAL');
-    y = bulletList(doc, y, [
-      'Corten steel container shell, reinforced for water containment.',
-      'Internal waterproof membrane + liner system.',
-      'External anti-corrosion coating.',
-      'Support base: reinforced concrete pad (engineered).',
-    ], pager);
-  } else {
-    y = sectionTitle(doc, y, 'SHEET 2 — STRUCTURAL DIAGRAM');
-    y = bulletList(doc, y, [
-      'Corten A/B high-strength steel corrugated walls (14-gauge).',
-      'Tubular-steel frame welded to ISO 1161 corner castings (8 corners).',
-      '28mm marine-grade plywood floor on galvanized cross-members.',
-      'Cam-lock dual-leaf doors with neoprene gaskets.',
-      'Corner castings rated for stacking up to 9 units loaded.',
-      'Floor rated for 40,000 lbs distributed load.',
-    ], pager);
-    y += 2;
-    y = paragraph(doc, y, 'All structural elements meet ISO 668, ISO 1161, and CSC standards. Container is certified wind and watertight per IICL standards.', pager);
-  }
-
-  // Revision history
-  y = pager.ensure(y, 16);
-  y = sectionTitle(doc, y, 'REVISION HISTORY');
-  y = keyValue(doc, y, 'Rev 0', `Initial issue — ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}`);
-  y = keyValue(doc, y, 'Prepared By', 'Outback Engineering Division');
-  y = keyValue(doc, y, 'Checked By', pickEngineer(product).name);
+  // Engineer seal on cover page
+  y = pager.ensure(y, 35);
+  engineerSeal(doc, 172, y + 12, product);
+  const eng = pickEngineer(product);
+  y = paragraph(doc, y, 'This drawing set has been prepared by the Outback Shipping Containers Engineering Division and reviewed by ' + eng.name + ' (' + eng.license + '). Diagrams are dimensioned for reference and are unique to this product model.', pager);
 
   footer(doc, pager.page());
+
+  // Add each blueprint diagram as a full page with the actual visual drawing
+  let currentPage = pager.page();
+  for (let i = 0; i < blueprints.length; i++) {
+    const bp = blueprints[i];
+    doc.addPage();
+    currentPage++;
+    header(doc, 'PROFESSIONAL BLUEPRINT SET', refOf(product));
+
+    let py = 40;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(193, 18, 31);
+    doc.text('SHEET ' + (i + 1) + ' OF ' + blueprints.length, 14, py);
+    py += 7;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(21, 21, 21);
+    doc.text(bp.title.toUpperCase(), 14, py);
+    py += 8;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(120, 120, 120);
+    const descLines = doc.splitTextToSize(bp.desc, 182);
+    descLines.forEach(line => { doc.text(line, 14, py); py += 4; });
+    py += 3;
+
+    // Convert SVG diagram to PNG and embed in the PDF
+    const png = await svgToPng(bp.svg);
+    if (png) {
+      const imgW = 182;
+      const imgH = imgW * (580 / 820);
+      try {
+        doc.addImage(png, 'PNG', 14, py, imgW, imgH, undefined, 'FAST');
+      } catch {
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(8);
+        doc.setTextColor(120, 120, 120);
+        doc.text('Diagram — see product page for interactive view', 18, py + 20);
+      }
+    } else {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(8);
+      doc.setTextColor(120, 120, 120);
+      doc.text('Diagram — see product page for interactive view', 18, py + 20);
+    }
+
+    footer(doc, currentPage);
+  }
+
+  // Revision history page
+  doc.addPage();
+  currentPage++;
+  header(doc, 'PROFESSIONAL BLUEPRINT SET', refOf(product));
+  let ry = 44;
+  ry = sectionTitle(doc, ry, 'REVISION HISTORY');
+  ry = keyValue(doc, ry, 'Rev 0', 'Initial issue — ' + new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }));
+  ry = keyValue(doc, ry, 'Prepared By', 'Outback Engineering Division');
+  ry = keyValue(doc, ry, 'Checked By', eng.name + ' — ' + eng.license);
+  ry += 3;
+  ry = sectionTitle(doc, ry, 'ENGINEERING NOTES');
+  ry = bulletList(doc, ry, [
+    'All structural elements designed to meet IBC and local building code requirements.',
+    'Site-specific conditions may require additional engineering review by a locally licensed engineer.',
+    'Dimensions are nominal and based on ISO 668 container standards.',
+    'These drawings are illustrative and for reference only — not for construction or permit submission.',
+    'Stamped permit-ready plans are available upon request for qualifying projects.',
+  ], pager);
+
+  footer(doc, currentPage);
   save(doc, product, 'Blueprint');
 }
 
