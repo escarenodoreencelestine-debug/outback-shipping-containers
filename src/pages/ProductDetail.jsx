@@ -25,6 +25,7 @@ import ReviewsTab from '@/components/products/tabs/ReviewsTab';
 import FAQTab from '@/components/products/tabs/FAQTab';
 import BlueprintsTab from '@/components/products/tabs/BlueprintsTab';
 import ConstructionGuideSection from '@/components/products/ConstructionGuideSection';
+import FoundationCalculator from '@/components/products/FoundationCalculator';
 import EngineeringDownloads from '@/components/products/EngineeringDownloads';
 import { useRecentlyViewed } from '@/lib/cartStore';
 import {
@@ -181,6 +182,11 @@ export default function ProductDetail() {
 
       {/* Construction Guide */}
       <ConstructionGuideSection product={product} />
+
+      {/* Foundation Calculator */}
+      <div className="max-w-7xl mx-auto px-4 pb-12">
+        <FoundationCalculator product={product} />
+      </div>
 
       {/* Engineering Downloads */}
       <EngineeringDownloads product={product} specGroups={specGroups} warranty={warranty} description={description} sitePrep={sitePrep} />
