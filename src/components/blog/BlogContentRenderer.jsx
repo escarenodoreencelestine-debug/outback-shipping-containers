@@ -57,6 +57,11 @@ export default function BlogContentRenderer({ blocks = [] }) {
                 </h2>
               );
             }
+            if (block.level === 4) {
+              return (
+                <h4 key={i} className="font-heading font-bold text-sm md:text-base text-outback-charcoal mt-4 mb-1.5 uppercase tracking-wide">{block.text}</h4>
+              );
+            }
             return (
               <h3 key={i} className="font-heading font-bold text-base md:text-lg text-outback-charcoal mt-6 mb-2">{block.text}</h3>
             );
