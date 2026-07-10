@@ -52,18 +52,18 @@ export default function Reviews() {
 
       <div className="max-w-5xl mx-auto px-4 py-12 md:py-16">
         <div className="flex justify-end mb-8">
-          <button onClick={() => setShowForm(!showForm)} className="h-11 px-6 bg-outback-red hover:bg-red-700 text-white font-heading font-bold uppercase text-sm tracking-wider rounded-lg transition-colors">
+          <button onClick={() => setShowForm(!showForm)} className="h-11 px-6 bg-outback-red hover:bg-red-700 text-white font-heading font-bold uppercase text-sm tracking-wider rounded-none transition-colors">
             Write a Review
           </button>
         </div>
 
         {showForm && (
-          <form onSubmit={handleSubmit} className="bg-white rounded-xl border-2 border-outback-charcoal/10 p-6 md:p-8 mb-8">
+          <form onSubmit={handleSubmit} className="bg-white rounded-none border-2 border-outback-charcoal/10 p-6 md:p-8 mb-8">
             <h2 className="font-heading font-bold text-lg uppercase text-outback-charcoal mb-6">Leave a Review</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Your Name *</label><input value={form.customer_name} onChange={e => update('customer_name', e.target.value)} className="w-full h-12 px-4 border-2 border-outback-charcoal/10 rounded-lg text-sm outline-none focus:border-outback-red" required /></div>
-              <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Product Purchased *</label><input value={form.product_name} onChange={e => update('product_name', e.target.value)} className="w-full h-12 px-4 border-2 border-outback-charcoal/10 rounded-lg text-sm outline-none focus:border-outback-red" required /></div>
-              <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Location</label><input value={form.location} onChange={e => update('location', e.target.value)} className="w-full h-12 px-4 border-2 border-outback-charcoal/10 rounded-lg text-sm outline-none focus:border-outback-red" placeholder="City, State" /></div>
+              <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Your Name *</label><input value={form.customer_name} onChange={e => update('customer_name', e.target.value)} className="w-full h-12 px-4 border-2 border-outback-charcoal/10 rounded-none text-sm outline-none focus:border-outback-red" required /></div>
+              <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Product Purchased *</label><input value={form.product_name} onChange={e => update('product_name', e.target.value)} className="w-full h-12 px-4 border-2 border-outback-charcoal/10 rounded-none text-sm outline-none focus:border-outback-red" required /></div>
+              <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Location</label><input value={form.location} onChange={e => update('location', e.target.value)} className="w-full h-12 px-4 border-2 border-outback-charcoal/10 rounded-none text-sm outline-none focus:border-outback-red" placeholder="City, State" /></div>
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Rating *</label>
                 <div className="flex gap-1 mt-2">{[1,2,3,4,5].map(s => (
@@ -72,24 +72,24 @@ export default function Reviews() {
                   </button>
                 ))}</div>
               </div>
-              <div className="md:col-span-2"><label className="text-xs font-medium text-muted-foreground mb-1 block">Title</label><input value={form.title} onChange={e => update('title', e.target.value)} className="w-full h-12 px-4 border-2 border-outback-charcoal/10 rounded-lg text-sm outline-none focus:border-outback-red" /></div>
-              <div className="md:col-span-2"><label className="text-xs font-medium text-muted-foreground mb-1 block">Review *</label><textarea value={form.content} onChange={e => update('content', e.target.value)} rows={4} className="w-full px-4 py-3 border-2 border-outback-charcoal/10 rounded-lg text-sm outline-none focus:border-outback-red resize-none" required /></div>
+              <div className="md:col-span-2"><label className="text-xs font-medium text-muted-foreground mb-1 block">Title</label><input value={form.title} onChange={e => update('title', e.target.value)} className="w-full h-12 px-4 border-2 border-outback-charcoal/10 rounded-none text-sm outline-none focus:border-outback-red" /></div>
+              <div className="md:col-span-2"><label className="text-xs font-medium text-muted-foreground mb-1 block">Review *</label><textarea value={form.content} onChange={e => update('content', e.target.value)} rows={4} className="w-full px-4 py-3 border-2 border-outback-charcoal/10 rounded-none text-sm outline-none focus:border-outback-red resize-none" required /></div>
             </div>
-            <button type="submit" disabled={submitting} className="h-12 px-8 bg-outback-red hover:bg-red-700 disabled:opacity-50 text-white font-heading font-bold uppercase text-sm tracking-wider rounded-lg mt-6 transition-colors">
+            <button type="submit" disabled={submitting} className="h-12 px-8 bg-outback-red hover:bg-red-700 disabled:opacity-50 text-white font-heading font-bold uppercase text-sm tracking-wider rounded-none mt-6 transition-colors">
               {submitting ? 'Submitting...' : 'Submit Review'}
             </button>
           </form>
         )}
 
         {loading ? (
-          <div className="space-y-4">{[...Array(4)].map((_, i) => <div key={i} className="bg-white rounded-xl h-32 animate-pulse" />)}</div>
+          <div className="space-y-4">{[...Array(4)].map((_, i) => <div key={i} className="bg-white rounded-none h-32 animate-pulse" />)}</div>
         ) : reviews.length === 0 ? (
           <div className="text-center py-16"><p className="text-muted-foreground">No reviews yet. Be the first to leave a review!</p></div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {reviews.map((review, i) => (
               <motion.div key={review.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }}
-                className="bg-white rounded-xl border-2 border-outback-charcoal/10 p-6 relative"
+                className="bg-white rounded-none border-2 border-outback-charcoal/10 p-6 relative"
               >
                 <Quote className="absolute top-4 right-4 w-6 h-6 text-outback-red/10" />
                 <div className="flex gap-1 mb-3">{[...Array(5)].map((_, j) => <Star key={j} className={`w-4 h-4 ${j < review.rating ? 'text-[#FFD500] fill-[#FFD500]' : 'text-gray-200'}`} />)}</div>

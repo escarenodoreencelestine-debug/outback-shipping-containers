@@ -21,7 +21,7 @@ export default function Wishlist() {
             <Heart className="w-16 h-16 text-muted-foreground/20 mx-auto mb-4" />
             <h2 className="font-heading font-bold text-xl uppercase text-outback-charcoal mb-2">Your Wishlist is Empty</h2>
             <p className="text-muted-foreground mb-6">Save containers you love for later.</p>
-            <Link to="/shop" className="inline-flex items-center gap-2 h-12 px-8 bg-outback-red hover:bg-red-700 text-white font-heading font-bold uppercase text-sm tracking-wider rounded-lg transition-colors">
+            <Link to="/shop" className="inline-flex items-center gap-2 h-12 px-8 bg-outback-red hover:bg-red-700 text-white font-heading font-bold uppercase text-sm tracking-wider rounded-none transition-colors">
               Browse Containers <ArrowRight className="w-4 h-4" />
             </Link>
           </div>

@@ -60,7 +60,7 @@ export default function FeaturedProducts() {
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`px-5 py-2.5 text-sm font-heading font-bold uppercase tracking-wider rounded-lg whitespace-nowrap transition-colors ${
+              className={`px-5 py-2.5 text-sm font-heading font-bold uppercase tracking-wider rounded-none whitespace-nowrap transition-colors ${
                 activeTab === tab.key
                   ? 'bg-outback-charcoal text-white'
                   : 'bg-outback-concrete text-outback-charcoal hover:bg-outback-charcoal/10'
@@ -74,7 +74,7 @@ export default function FeaturedProducts() {
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="bg-outback-concrete rounded-lg h-96 animate-pulse" />
+              <div key={i} className="bg-outback-concrete rounded-none h-96 animate-pulse" />
             ))}
           </div>
         ) : products.length === 0 ? (

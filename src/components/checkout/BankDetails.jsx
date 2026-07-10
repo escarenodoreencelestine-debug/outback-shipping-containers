@@ -37,7 +37,7 @@ export default function BankDetails({ settings, orderNumber, notificationEmail }
           const val = settings?.[f.key] || '—';
           const isCopied = copied === f.key;
           return (
-            <div key={f.key} className="flex items-center gap-3 bg-white border border-outback-charcoal/10 rounded-lg px-3 py-2.5">
+            <div key={f.key} className="flex items-center gap-3 bg-white border border-outback-charcoal/10 rounded-none px-3 py-2.5">
               <Icon className="w-4 h-4 text-outback-red shrink-0" />
               <div className="flex-1 min-w-0">
                 <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold">{f.label}</div>
@@ -45,7 +45,7 @@ export default function BankDetails({ settings, orderNumber, notificationEmail }
               </div>
               <button
                 onClick={() => copy(f.key, val)}
-                className={`h-8 px-2.5 rounded text-[11px] font-heading font-bold uppercase tracking-wide flex items-center gap-1 transition-colors shrink-0 press ${
+                className={`h-8 px-2.5 rounded-none text-[11px] font-heading font-bold uppercase tracking-wide flex items-center gap-1 transition-colors shrink-0 press ${
                   isCopied ? 'bg-green-600 text-white' : 'bg-outback-charcoal hover:bg-outback-red text-white'
                 }`}
               >
@@ -57,7 +57,7 @@ export default function BankDetails({ settings, orderNumber, notificationEmail }
         })}
       </div>
 
-      <div className="mt-4 bg-outback-concrete border-l-4 border-outback-red rounded-r-lg p-4">
+      <div className="mt-4 bg-outback-concrete border-l-4 border-outback-red rounded-r-none p-4">
         <h3 className="font-heading font-bold text-xs uppercase tracking-wider text-outback-charcoal mb-2">Payment Instructions</h3>
         <ul className="space-y-1.5">
           {INSTRUCTIONS.map((line, i) => (

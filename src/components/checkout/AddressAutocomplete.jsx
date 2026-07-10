@@ -81,7 +81,7 @@ export default function AddressAutocomplete({ value, onChange, onSelect, country
         {loading && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-outback-red animate-spin" />}
       </div>
       {open && suggestions.length > 0 && (
-        <div className="absolute z-20 left-0 right-0 mt-1 bg-white border-2 border-outback-charcoal/15 rounded-lg shadow-xl max-h-64 overflow-y-auto">
+        <div className="absolute z-20 left-0 right-0 mt-1 bg-white border-2 border-outback-charcoal/15 rounded-none shadow-xl max-h-64 overflow-y-auto">
           {suggestions.map((s, i) => (
             <button
               key={i}

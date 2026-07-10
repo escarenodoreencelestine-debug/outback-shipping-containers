@@ -16,7 +16,7 @@ export default function PhoneInput({ phone, dialCode, onPhoneChange, onDialChang
             value={dial}
             onChange={e => onDialChange(e.target.value)}
             title={matched.name}
-            className="h-11 w-[72px] sm:w-[80px] pl-2 pr-6 border border-gray-200 rounded-l-lg rounded-r-none text-sm font-medium text-outback-charcoal bg-gray-50 outline-none focus:border-outback-red focus:z-10 transition-colors appearance-none cursor-pointer"
+            className="h-12 w-[72px] sm:w-[80px] pl-2 pr-6 border-2 border-outback-charcoal/10 rounded-l-none rounded-r-none text-sm font-medium text-outback-charcoal bg-outback-concrete/50 outline-none focus:border-outback-red focus:z-10 transition-colors appearance-none cursor-pointer"
           >
             {COUNTRIES.map(c => <option key={c.code + c.dial} value={c.dial}>{c.dial}</option>)}
           </select>
@@ -29,7 +29,7 @@ export default function PhoneInput({ phone, dialCode, onPhoneChange, onDialChang
           value={phone}
           onChange={e => onPhoneChange(e.target.value)}
           placeholder="(555) 123-4567"
-          className="flex-1 min-w-0 h-11 px-3 border border-l-0 border-gray-200 rounded-r-lg rounded-l-none text-sm text-outback-charcoal outline-none focus:border-outback-red focus:z-10 transition-colors bg-white"
+          className="flex-1 min-w-0 h-12 px-3 border-2 border-l-0 border-outback-charcoal/10 rounded-r-none rounded-l-none text-sm text-outback-charcoal outline-none focus:border-outback-red focus:z-10 transition-colors bg-white"
         />
       </div>
     </div>

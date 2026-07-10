@@ -119,7 +119,7 @@ export default function Checkout() {
     );
   }
 
-  const inputClass = "w-full h-11 px-3 border border-gray-200 rounded-lg text-sm outline-none focus:border-outback-red transition-colors bg-white";
+  const inputClass = "w-full h-12 px-4 border-2 border-outback-charcoal/10 rounded-none text-sm outline-none focus:border-outback-red transition-colors bg-white";
 
   return (
     <div className="bg-outback-concrete min-h-screen">
@@ -153,7 +153,7 @@ export default function Checkout() {
           <div className="lg:col-span-2 order-2 lg:order-1">
             {/* Step 0: Information */}
             {step === 0 && (
-              <div className="bg-white rounded-xl border border-gray-200 p-5 md:p-7">
+              <div className="bg-white rounded-none border-2 border-outback-charcoal/10 p-5 md:p-7">
                 <h2 className="font-heading font-bold text-lg uppercase mb-1 text-outback-charcoal">Information</h2>
                 <p className="text-xs text-muted-foreground mb-5">Enter your details. Address suggestions appear as you type.</p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -175,7 +175,7 @@ export default function Checkout() {
                 <button
                   onClick={() => setStep(1)}
                   disabled={!form.firstName || !form.lastName || !form.email || !form.phone || !form.address || !form.city || !form.state || !form.zip}
-                  className="w-full h-12 bg-outback-charcoal hover:bg-outback-red disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-heading font-bold uppercase text-sm rounded-lg mt-5 transition-colors"
+                  className="w-full h-12 bg-outback-charcoal hover:bg-outback-red disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-heading font-bold uppercase text-sm rounded-none mt-5 transition-colors"
                 >
                   Continue to Shipping
                 </button>
@@ -184,15 +184,15 @@ export default function Checkout() {
 
             {/* Step 1: Delivery Method — auto-assigned */}
             {step === 1 && (
-              <div className="bg-white rounded-xl border border-gray-200 p-5 md:p-7">
+              <div className="bg-white rounded-none border-2 border-outback-charcoal/10 p-5 md:p-7">
                 <h2 className="font-heading font-bold text-lg uppercase mb-1 text-outback-charcoal">Delivery Method</h2>
                 <p className="text-xs text-muted-foreground mb-5">Delivery is auto-assigned based on your ZIP code — no need to choose.</p>
                 {form.zip && deliveryInfo ? (
                   <div>
-                    <div className="bg-outback-concrete rounded-xl p-4 border-2 border-outback-red/20">
+                    <div className="bg-outback-concrete rounded-none p-4 border-2 border-outback-red/20">
                       <div className="flex items-center justify-between mb-2 gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 bg-outback-red rounded-lg flex items-center justify-center shrink-0">
+                          <div className="w-10 h-10 bg-outback-red rounded-none flex items-center justify-center shrink-0">
                             <Truck className="w-5 h-5 text-white" />
                           </div>
                           <div className="min-w-0">
@@ -216,24 +216,24 @@ export default function Checkout() {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground bg-[#FFD500]/10 border border-[#FFD500]/30 rounded-lg p-4">Please enter a valid ZIP code in the Information step to see your delivery method.</p>
+                  <p className="text-sm text-muted-foreground bg-[#FFD500]/10 border border-[#FFD500]/30 rounded-none p-4">Please enter a valid ZIP code in the Information step to see your delivery method.</p>
                 )}
                 <div className="flex gap-3 mt-5">
-                  <button onClick={() => setStep(0)} className="h-12 px-5 border-2 border-gray-200 rounded-lg text-sm font-medium hover:bg-gray-50 flex items-center gap-1.5"><ArrowLeft className="w-4 h-4" /> Back</button>
-                  <button onClick={() => setStep(2)} className="flex-1 h-12 bg-outback-charcoal hover:bg-outback-red text-white font-heading font-bold uppercase text-sm rounded-lg transition-colors">Continue to Payment</button>
+                  <button onClick={() => setStep(0)} className="h-12 px-5 border-2 border-outback-charcoal/10 rounded-none text-sm font-medium hover:bg-outback-concrete/50 flex items-center gap-1.5"><ArrowLeft className="w-4 h-4" /> Back</button>
+                  <button onClick={() => setStep(2)} className="flex-1 h-12 bg-outback-charcoal hover:bg-outback-red text-white font-heading font-bold uppercase text-sm rounded-none transition-colors">Continue to Payment</button>
                 </div>
               </div>
             )}
 
             {/* Step 2: Payment */}
             {step === 2 && (
-              <div className="bg-white rounded-xl border border-gray-200 p-5 md:p-7">
+              <div className="bg-white rounded-none border-2 border-outback-charcoal/10 p-5 md:p-7">
                 <h2 className="font-heading font-bold text-lg uppercase mb-1 text-outback-charcoal">Payment Method</h2>
                 <p className="text-xs text-muted-foreground mb-5">All orders are placed On Hold until payment is confirmed.</p>
                 <PaymentMethodSelector value={form.paymentMethod} onChange={v => update('paymentMethod', v)} />
                 <div className="flex gap-3 mt-6">
-                  <button onClick={() => setStep(1)} className="h-12 px-5 border-2 border-gray-200 rounded-lg text-sm font-medium hover:bg-gray-50 flex items-center gap-1.5"><ArrowLeft className="w-4 h-4" /> Back</button>
-                  <button onClick={handleSubmit} disabled={submitting} className="flex-1 h-12 bg-outback-red hover:bg-red-700 disabled:opacity-50 text-white font-heading font-bold uppercase text-sm rounded-lg transition-colors">
+                  <button onClick={() => setStep(1)} className="h-12 px-5 border-2 border-outback-charcoal/10 rounded-none text-sm font-medium hover:bg-outback-concrete/50 flex items-center gap-1.5"><ArrowLeft className="w-4 h-4" /> Back</button>
+                  <button onClick={handleSubmit} disabled={submitting} className="flex-1 h-12 bg-outback-red hover:bg-red-700 disabled:opacity-50 text-white font-heading font-bold uppercase text-sm rounded-none transition-colors">
                     {submitting ? 'Placing Order...' : `Place Order — $${grandTotal.toLocaleString()}`}
                   </button>
                 </div>
@@ -243,12 +243,12 @@ export default function Checkout() {
 
           {/* Order Summary */}
           <div className="lg:col-span-1 order-1 lg:order-2">
-            <div className="bg-white rounded-xl border border-gray-200 p-5 lg:sticky lg:top-6">
+            <div className="bg-white rounded-none border-2 border-outback-charcoal/10 p-5 lg:sticky lg:top-6">
               <h3 className="font-heading font-bold text-sm uppercase mb-4 text-outback-charcoal">Order Summary</h3>
               <div className="space-y-3 max-h-48 overflow-y-auto mb-4">
                 {items.map(item => (
                   <div key={item.id} className="flex gap-3">
-                    <div className="w-14 h-14 rounded-lg overflow-hidden bg-gray-100 shrink-0">
+                    <div className="w-14 h-14 rounded-none overflow-hidden bg-outback-concrete shrink-0">
                       {item.images?.[0] && <img src={item.images[0]} alt="" className="w-full h-full object-cover" />}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -263,9 +263,9 @@ export default function Checkout() {
               <div className="flex gap-2 mb-4">
                 <div className="relative flex-1 min-w-0">
                   <Tag className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-                  <input value={couponCode} onChange={e => setCouponCode(e.target.value)} placeholder="Coupon" className="w-full h-9 pl-8 pr-2 border border-gray-200 rounded-lg text-xs uppercase outline-none focus:border-outback-red" />
+                  <input value={couponCode} onChange={e => setCouponCode(e.target.value)} placeholder="Coupon" className="w-full h-9 pl-8 pr-2 border-2 border-outback-charcoal/10 rounded-none text-xs uppercase outline-none focus:border-outback-red" />
                 </div>
-                <button onClick={applyCoupon} className="h-9 px-3 bg-outback-charcoal text-white text-xs font-bold rounded-lg shrink-0">Apply</button>
+                <button onClick={applyCoupon} className="h-9 px-3 bg-outback-charcoal text-white text-xs font-bold rounded-none shrink-0">Apply</button>
               </div>
               <div className="space-y-2 text-sm border-t pt-3">
                 <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span className="font-mono">${total.toLocaleString()}</span></div>

@@ -159,10 +159,10 @@ export default function Header() {
 
             {/* Actions */}
             <div className="flex items-center gap-2 md:gap-3">
-              <button onClick={() => setSearchOpen(true)} className="p-2 hover:bg-outback-concrete rounded-lg transition-colors" aria-label="Search">
+              <button onClick={() => setSearchOpen(true)} className="p-2 hover:bg-outback-concrete rounded-none transition-colors" aria-label="Search">
                 <Search className="w-5 h-5" />
               </button>
-              <Link to="/cart" className="p-2 hover:bg-outback-concrete rounded-lg transition-colors relative" aria-label="Cart">
+              <Link to="/cart" className="p-2 hover:bg-outback-concrete rounded-none transition-colors relative" aria-label="Cart">
                 <ShoppingCart className="w-5 h-5" />
                 {cartCount > 0 && (
                   <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-outback-red text-white text-[10px] font-bold rounded-full flex items-center justify-center">{cartCount}</span>
@@ -193,7 +193,7 @@ export default function Header() {
                         <div className="flex items-center">
                           <Link
                             to={link.path}
-                            className={`flex-1 px-4 py-3 text-sm font-medium uppercase tracking-wide rounded-lg transition-colors ${
+                            className={`flex-1 px-4 py-3 text-sm font-medium uppercase tracking-wide rounded-none transition-colors ${
                               location.pathname === link.path ? 'bg-outback-red text-white' : 'hover:bg-outback-concrete'
                             }`}
                           >
@@ -201,7 +201,7 @@ export default function Header() {
                           </Link>
                           <button
                             onClick={() => setMobileShopExpanded(!mobileShopExpanded)}
-                            className="px-4 py-3 hover:bg-outback-concrete rounded-lg transition-colors"
+                            className="px-4 py-3 hover:bg-outback-concrete rounded-none transition-colors"
                             aria-label="Toggle categories"
                           >
                             <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${mobileShopExpanded ? 'rotate-180' : ''}`} />
@@ -221,7 +221,7 @@ export default function Header() {
                                   <Link
                                     key={cat.slug}
                                     to={`/shop?category=${cat.slug}`}
-                                    className="block px-4 py-2.5 text-xs font-heading font-bold uppercase tracking-wider text-outback-charcoal hover:bg-outback-concrete rounded-lg transition-colors"
+                                    className="block px-4 py-2.5 text-xs font-heading font-bold uppercase tracking-wider text-outback-charcoal hover:bg-outback-concrete rounded-none transition-colors"
                                   >
                                     {cat.label}
                                   </Link>
@@ -237,7 +237,7 @@ export default function Header() {
                     <Link
                       key={link.label}
                       to={link.path}
-                      className={`block px-4 py-3 text-sm font-medium uppercase tracking-wide rounded-lg transition-colors ${
+                      className={`block px-4 py-3 text-sm font-medium uppercase tracking-wide rounded-none transition-colors ${
                         location.pathname === link.path ? 'bg-outback-red text-white' : 'hover:bg-outback-concrete'
                       }`}
                     >

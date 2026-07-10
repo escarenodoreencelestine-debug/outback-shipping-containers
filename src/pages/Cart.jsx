@@ -19,7 +19,7 @@ export default function Cart() {
           <ShoppingCart className="w-16 h-16 text-muted-foreground/20 mx-auto mb-4" />
           <h1 className="font-heading font-black text-2xl uppercase text-outback-charcoal mb-2">Your Cart is Empty</h1>
           <p className="text-muted-foreground mb-6">Browse our inventory to find the perfect container.</p>
-          <Link to="/shop" className="inline-flex items-center gap-2 h-12 px-8 bg-outback-red hover:bg-red-700 text-white font-heading font-bold uppercase text-sm tracking-wider rounded-lg transition-colors">
+          <Link to="/shop" className="inline-flex items-center gap-2 h-12 px-8 bg-outback-red hover:bg-red-700 text-white font-heading font-bold uppercase text-sm tracking-wider rounded-none transition-colors">
             Shop Containers <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
@@ -51,9 +51,9 @@ export default function Cart() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
-                className="bg-white rounded-xl border-2 border-outback-charcoal/10 p-4 md:p-6 flex gap-4 md:gap-6"
+                className="bg-white rounded-none border-2 border-outback-charcoal/10 p-4 md:p-6 flex gap-4 md:gap-6"
               >
-                <div className="w-24 h-24 md:w-32 md:h-28 rounded-lg overflow-hidden bg-outback-concrete shrink-0">
+                <div className="w-24 h-24 md:w-32 md:h-28 rounded-none overflow-hidden bg-outback-concrete shrink-0">
                   {item.images?.[0] ? (
                     <img src={item.images[0]} alt={item.name} className="w-full h-full object-cover" />
                   ) : (
@@ -68,7 +68,7 @@ export default function Cart() {
                   </Link>
                   <div className="text-xs text-muted-foreground mt-1">{item.condition} • {item.category}</div>
                   <div className="flex items-center justify-between mt-4">
-                    <div className="flex items-center border-2 border-outback-charcoal/10 rounded-lg">
+                    <div className="flex items-center border-2 border-outback-charcoal/10 rounded-none">
                       <button onClick={() => updateQuantity(item.id, item.quantity - 1)} className="w-8 h-8 flex items-center justify-center hover:bg-outback-concrete"><Minus className="w-3 h-3" /></button>
                       <span className="w-8 text-center font-mono text-sm font-semibold">{item.quantity}</span>
                       <button onClick={() => updateQuantity(item.id, item.quantity + 1)} className="w-8 h-8 flex items-center justify-center hover:bg-outback-concrete"><Plus className="w-3 h-3" /></button>
@@ -87,7 +87,7 @@ export default function Cart() {
 
           {/* Summary */}
           <div className="lg:sticky lg:top-28 lg:self-start">
-            <div className="bg-white rounded-xl border-2 border-outback-charcoal/10 p-6">
+            <div className="bg-white rounded-none border-2 border-outback-charcoal/10 p-6">
               <h2 className="font-heading font-bold text-lg uppercase text-outback-charcoal mb-6">Order Summary</h2>
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span className="font-mono font-semibold">${total.toLocaleString()}</span></div>
@@ -109,10 +109,10 @@ export default function Cart() {
                       value={coupon}
                       onChange={(e) => setCoupon(e.target.value)}
                       placeholder="Coupon code"
-                      className="w-full h-10 pl-9 pr-3 border-2 border-outback-charcoal/10 rounded-lg text-sm outline-none focus:border-outback-red transition-colors"
+                      className="w-full h-10 pl-9 pr-3 border-2 border-outback-charcoal/10 rounded-none text-sm outline-none focus:border-outback-red transition-colors"
                     />
                   </div>
-                  <button className="h-10 px-4 bg-outback-charcoal text-white text-sm font-medium rounded-lg hover:bg-outback-red transition-colors">Apply</button>
+                  <button className="h-10 px-4 bg-outback-charcoal text-white text-sm font-medium rounded-none hover:bg-outback-red transition-colors">Apply</button>
                 </div>
               </div>
 
@@ -127,7 +127,7 @@ export default function Cart() {
 
               <Link
                 to="/checkout"
-                className="w-full h-12 bg-outback-red hover:bg-red-700 text-white font-heading font-bold uppercase text-sm tracking-wider rounded-lg flex items-center justify-center gap-2 transition-colors mt-6"
+                className="w-full h-12 bg-outback-red hover:bg-red-700 text-white font-heading font-bold uppercase text-sm tracking-wider rounded-none flex items-center justify-center gap-2 transition-colors mt-6"
               >
                 Proceed to Checkout <ArrowRight className="w-4 h-4" />
               </Link>

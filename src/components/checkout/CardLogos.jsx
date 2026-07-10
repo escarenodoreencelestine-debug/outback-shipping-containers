@@ -77,7 +77,7 @@ export default function CardLogos({ methods = ['visa', 'mastercard', 'amex', 'di
   return (
     <div className={`flex items-center gap-2 flex-wrap ${className}`}>
       {methods.map(m => (
-        <div key={m} className="h-8 w-[56px] rounded-md border border-outback-charcoal/15 bg-white overflow-hidden flex items-center justify-center p-1 shadow-sm">
+        <div key={m} className="h-8 w-[56px] rounded-none border border-outback-charcoal/15 bg-white overflow-hidden flex items-center justify-center p-1 shadow-sm">
           {map[m]}
         </div>
       ))}

@@ -68,7 +68,7 @@ export default function OrderConfirmation() {
         </motion.div>
 
         {/* Status + order number */}
-        <div className="bg-outback-concrete rounded-xl p-6 mb-4 border border-outback-charcoal/10">
+        <div className="bg-outback-concrete rounded-none p-6 mb-4 border border-outback-charcoal/10">
           <div className="flex items-center justify-between mb-3">
             <div className="text-xs text-muted-foreground uppercase tracking-wider">Order Number</div>
             <span className="inline-flex items-center gap-1.5 bg-outback-charcoal text-white text-[10px] font-heading font-bold uppercase tracking-wide px-2.5 py-1 rounded">
@@ -91,30 +91,30 @@ export default function OrderConfirmation() {
 
         {/* Payment section — method specific */}
         {isBank ? (
-          <div className="bg-white rounded-xl p-6 mb-4 border-2 border-outback-charcoal/10">
+          <div className="bg-white rounded-none p-6 mb-4 border-2 border-outback-charcoal/10">
             <div className="flex items-center gap-2 mb-4">
               <Landmark className="w-5 h-5 text-outback-charcoal" />
               <h2 className="font-heading font-bold text-sm uppercase text-outback-charcoal">Bank Wire / ACH Payment</h2>
             </div>
-            <div className="flex items-center justify-between bg-outback-concrete rounded-lg px-4 py-2.5 mb-4 border border-outback-charcoal/10">
+            <div className="flex items-center justify-between bg-outback-concrete rounded-none px-4 py-2.5 mb-4 border border-outback-charcoal/10">
               <span className="text-xs text-muted-foreground uppercase tracking-wider font-bold">Amount Due</span>
               <span className="font-mono font-bold text-lg text-outback-charcoal">${total.toLocaleString()}</span>
             </div>
             <BankDetails settings={settings} orderNumber={orderNumber} notificationEmail={settings?.notification_email} />
           </div>
         ) : (
-          <div className="bg-white rounded-xl p-6 mb-4 border-2 border-outback-charcoal/10">
+          <div className="bg-white rounded-none p-6 mb-4 border-2 border-outback-charcoal/10">
             <div className="flex items-center gap-2 mb-3">
               <CreditCard className="w-5 h-5 text-outback-charcoal" />
               <h2 className="font-heading font-bold text-sm uppercase text-outback-charcoal">Credit / Debit Card Payment</h2>
             </div>
-            <div className="bg-outback-concrete rounded-lg p-4 text-sm text-outback-charcoal/80 leading-relaxed">
+            <div className="bg-outback-concrete rounded-none p-4 text-sm text-outback-charcoal/80 leading-relaxed">
               After placing your order, a sales agent will contact you shortly with a secure payment link or invoice so you can complete your payment safely. Once payment is confirmed, your order status changes from <strong className="text-outback-charcoal">On Hold</strong> to <strong className="text-outback-charcoal">Processing</strong>.
             </div>
           </div>
         )}
 
-        <Link to="/shop" className="w-full h-12 bg-outback-red hover:bg-red-700 text-white font-heading font-bold uppercase text-sm tracking-wider rounded-lg flex items-center justify-center gap-2 transition-colors">
+        <Link to="/shop" className="w-full h-12 bg-outback-red hover:bg-red-700 text-white font-heading font-bold uppercase text-sm tracking-wider rounded-none flex items-center justify-center gap-2 transition-colors">
           Continue Shopping <ArrowRight className="w-4 h-4" />
         </Link>
 

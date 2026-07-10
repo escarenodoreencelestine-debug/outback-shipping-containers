@@ -25,8 +25,8 @@ export default function HelpCenter() {
       <div className="max-w-4xl mx-auto px-4 py-12 md:py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {TOPICS.map(topic => (
-            <Link key={topic.title} to={topic.link} className="group bg-white rounded-xl border-2 border-transparent hover:border-outback-charcoal/20 p-6 transition-all">
-              <div className="w-12 h-12 bg-outback-red/10 group-hover:bg-outback-red rounded-xl flex items-center justify-center mb-4 transition-colors">
+            <Link key={topic.title} to={topic.link} className="group bg-white rounded-none border-2 border-transparent hover:border-outback-charcoal/20 p-6 transition-all">
+              <div className="w-12 h-12 bg-outback-red/10 group-hover:bg-outback-red rounded-none flex items-center justify-center mb-4 transition-colors">
                 <topic.icon className="w-5 h-5 text-outback-red group-hover:text-white transition-colors" />
               </div>
               <h3 className="font-heading font-bold text-base uppercase text-outback-charcoal group-hover:text-outback-red transition-colors">{topic.title}</h3>
@@ -36,7 +36,7 @@ export default function HelpCenter() {
           ))}
         </div>
 
-        <div className="mt-12 bg-white rounded-xl border-2 border-outback-charcoal/10 p-8 text-center">
+        <div className="mt-12 bg-white rounded-none border-2 border-outback-charcoal/10 p-8 text-center">
           <h2 className="font-heading font-bold text-xl uppercase text-outback-charcoal mb-2">Need Immediate Help?</h2>
           <p className="text-muted-foreground text-sm mb-4">Call us at <a href="tel:+18001234567" className="text-outback-red font-medium">1-800-123-4567</a> or email <a href="mailto:sales@outbackshippingcontainers.com" className="text-outback-red font-medium">sales@outbackshippingcontainers.com</a></p>
         </div>
