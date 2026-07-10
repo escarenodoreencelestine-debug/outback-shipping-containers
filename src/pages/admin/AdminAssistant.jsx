@@ -9,6 +9,10 @@ import { isDocumentRequest, extractDocumentData, generateQuoteFromExtracted, gen
 import { validateDocumentFile, uploadDocumentSecurely, analyzeDocument, editDocument, previewDocument, generateCorrectedPDF, saveToDocuments } from '@/utils/documentEditor';
 import { DocumentAnalysisCard, DocumentEditResultCard, DocumentVersionHistory, DocumentSessionBanner } from '@/components/admin/DocumentEditCard';
 import DocumentPreviewCard from '@/components/admin/DocumentPreviewCard';
+import CodeResultCard from '@/components/admin/CodeResultCard';
+import { classifyIntent } from '@/utils/assistantIntent';
+import { generateCodeFromDocument } from '@/utils/assistantCodegen';
+import { generateNewDocumentFromUpload } from '@/utils/assistantNewDoc';
 
 const SYSTEM_PROMPT = `You are the built-in AI assistant for Outback Shipping Containers LLC — a premium shipping container e-commerce platform with nationwide sales, delivery, and custom solutions. You are embedded directly in the admin dashboard and serve as the admin's personal AI assistant.
 
@@ -51,7 +55,13 @@ Here's what I can do:
 - **Analyze client conversations** — upload screenshots of texts/WhatsApp/emails and I'll extract all the details
 - **Draft content** — customer emails, marketing copy, blog posts, and more
 
-Try uploading a document with the **📎 paperclip button** to edit an existing PDF, or upload an image and say **"generate a quote"** to create a new one.`;
+**📎 Upload any document** (PDF, DOCX, or image) with the paperclip button and tell me what to do:
+- **Edit** — *"fix the customer name"*, *"change the delivery policy"*
+- **Generate a new document** — *"create a quote from this conversation"*, *"generate a proposal"*, *"make a contract"*
+- **Generate code** — *"create a React component from these requirements"*, *"generate SQL"*
+- **Analyze** — *"summarize this"*, *"extract key points"*, *"answer questions"*
+
+I'll read the document, understand your request, and deliver the result — PDF download or formatted code.`;
 
 const PROMPT_TEMPLATES = [
   { label: 'Quote', text: 'Generate a quote as a downloadable PDF' },
@@ -207,7 +217,7 @@ export default function AdminAssistant() {
         }]);
         setMessages(prev => [...prev, {
           role: 'assistant',
-          content: `I've analyzed your document. Here's what I found:`,
+          content: `I've read and analyzed your document. Here's what I found:\n\nNow tell me what you'd like to do:\n- **Edit** — *"fix the customer name"*, *"change the delivery policy"*\n- **Generate a new document** — *"create a quote from this"*, *"generate a proposal"*, *"make a contract"*\n- **Generate code** — *"create a React component"*, *"generate SQL"*\n- **Analyze** — *"summarize this"*, *"extract key points"*, *"answer questions"*`,
           docAnalysis: {
             data: analysis,
             fileName: uploaded.name,
@@ -230,12 +240,13 @@ export default function AdminAssistant() {
     setDocSession(null);
   };
 
-  const handleDocEdit = async (instructions) => {
+  const handleDocEdit = async (instructions, skipUserMessage) => {
     if (!docSession) return;
     setLoading(true);
 
-    // Show user's edit instruction as a message
-    setMessages(prev => [...prev, { role: 'user', content: instructions }]);
+    if (!skipUserMessage) {
+      setMessages(prev => [...prev, { role: 'user', content: instructions }]);
+    }
 
     try {
       const preview = await previewDocument({
@@ -389,15 +400,122 @@ export default function AdminAssistant() {
     }]);
   };
 
+  const handleGenerateNewDocument = async (text, documentType) => {
+    try {
+      const fileUrl = docSession.file.url;
+      const result = await generateNewDocumentFromUpload(text, docSession.analysis, fileUrl, docBrand, documentType);
+      const label = result.label || 'Document';
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: `✅ **${label} generated successfully!**\n\n**${label} #${result.document_number}**${result.total > 0 ? ` · Total: $${result.total.toLocaleString()}` : ''}\n\nYour ${label.toLowerCase()} is ready. Click below to download the PDF.`,
+        pdf: {
+          url: result.pdf_url,
+          number: result.document_number,
+          type: result.type,
+          label,
+          total: result.total,
+        },
+      }]);
+      toast({ title: `✅ ${label} ready` });
+    } catch (e) {
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: `⚠️ Document generation failed: ${e.message}. Please try again or rephrase your request.`,
+      }]);
+      toast({ title: 'Generation failed', description: e.message, variant: 'destructive' });
+    }
+  };
+
+  const handleGenerateCode = async (text) => {
+    try {
+      const fileUrl = docSession.file.url;
+      const result = await generateCodeFromDocument(text, docSession.analysis, fileUrl);
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: `✅ **Code generated!**\n\n${result.explanation}\n\nLanguage: **${result.language}** · File: \`${result.filename}\``,
+        code: {
+          language: result.language,
+          code: result.code,
+          filename: result.filename,
+          explanation: result.explanation,
+        },
+      }]);
+      toast({ title: '✅ Code generated' });
+    } catch (e) {
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: `⚠️ Code generation failed: ${e.message}. Please try again or rephrase your request.`,
+      }]);
+      toast({ title: 'Code generation failed', description: e.message, variant: 'destructive' });
+    }
+  };
+
+  const handleAnalyzeWithDocument = async (text) => {
+    try {
+      const fileUrl = docSession.file.url;
+      const docContent = docSession.analysis?.extracted_data?.full_text
+        || JSON.stringify(docSession.analysis?.extracted_data || {}, null, 2)
+        || 'No content extracted';
+
+      const catalogContext = productCatalog.length > 0
+        ? `\n\n--- YOUR LIVE PRODUCT CATALOG ---\n${productCatalog.map(p => `• ${p.name} | $${(p.sale_price || p.price || 0).toLocaleString()} | ${p.size || ''} ${p.condition || ''}`).join('\n')}`
+        : '';
+
+      const companyContext = companyInfo
+        ? `\n\n--- COMPANY INFO ---\n${companyInfo.company_name} | ${companyInfo.phone} | ${companyInfo.email}`
+        : '';
+
+      const res = await base44.integrations.Core.InvokeLLM({
+        prompt: `${SYSTEM_PROMPT}${catalogContext}${companyContext}\n\n--- UPLOADED DOCUMENT CONTENT ---\n${docContent.slice(0, 8000)}\n\n--- ADMIN REQUEST ---\n${text}\n\nAssistant:`,
+        file_urls: [fileUrl],
+        add_context_from_internet: true,
+        model: 'gemini_3_1_pro',
+      });
+
+      const reply = typeof res === 'string' ? res : (res.text || JSON.stringify(res));
+      setMessages(prev => [...prev, { role: 'assistant', content: reply }]);
+    } catch (e) {
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: `⚠️ Analysis failed: ${e.message}. Please try again.`,
+      }]);
+    }
+  };
+
   const sendMessage = async (overrideText) => {
     const text = (overrideText ?? input).trim();
     if (!text && images.length === 0 && !docSession) return;
     if (loading) return;
 
-    // If a document editing session is active, route to document editing
+    // If a document session is active, classify intent and route accordingly
     if (docSession && text) {
       setInput('');
-      await handleDocEdit(text);
+      setMessages(prev => [...prev, { role: 'user', content: text }]);
+      setLoading(true);
+      try {
+        const intent = await classifyIntent(text, docSession.analysis);
+        if (intent.intent === 'edit') {
+          await handleDocEdit(text, true);
+        } else {
+          setMessages(prev => [...prev, {
+            role: 'assistant',
+            content: `📋 **${intent.explanation}**\n\nWorking on it...`,
+          }]);
+          if (intent.intent === 'generate_document') {
+            await handleGenerateNewDocument(text, intent.document_type);
+          } else if (intent.intent === 'generate_code') {
+            await handleGenerateCode(text);
+          } else {
+            await handleAnalyzeWithDocument(text);
+          }
+        }
+      } catch (e) {
+        setMessages(prev => [...prev, {
+          role: 'assistant',
+          content: `⚠️ I ran into an error: ${e.message}. Please try again.`,
+        }]);
+      }
+      setLoading(false);
       return;
     }
 
@@ -649,6 +767,16 @@ export default function AdminAssistant() {
                     </div>
                   </div>
                 )}
+
+                {/* Code Result Card */}
+                {msg.code && (
+                  <CodeResultCard
+                    language={msg.code.language}
+                    code={msg.code.code}
+                    filename={msg.code.filename}
+                    explanation={msg.code.explanation}
+                  />
+                )}
               </div>
             </div>
           ))}
@@ -721,7 +849,7 @@ export default function AdminAssistant() {
               onClick={() => docFileInputRef.current?.click()}
               disabled={docUploading || docAnalyzing || loading}
               className="w-10 h-10 shrink-0 bg-outback-concrete hover:bg-outback-red hover:text-white text-outback-charcoal flex items-center justify-center transition-colors disabled:opacity-50"
-              title="Upload document to edit (PDF, DOCX, PNG, JPG)"
+              title="Upload document (PDF, DOCX, PNG, JPG) — edit, generate, analyze, or create code"
             >
               {docUploading || docAnalyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" />}
             </button>
@@ -755,7 +883,7 @@ export default function AdminAssistant() {
             </button>
           </div>
           <p className="text-[10px] text-muted-foreground mt-2 text-center">
-            📎 Upload a document to edit · 🖼️ Upload chat screenshots or type details to generate quotes/proposals · Web search enabled for all questions
+            📎 Upload a document to edit, generate, analyze, or create code · 🖼️ Upload images to generate quotes/proposals · Web search enabled for all questions
           </p>
         </div>
       </div>
