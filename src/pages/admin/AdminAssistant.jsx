@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, ImagePlus, X, Loader2, Bot, Sparkles, Receipt, FileSignature, BookOpen, Download, FileText, CheckCircle2 } from 'lucide-react';
+import { Send, ImagePlus, X, Loader2, Bot, Sparkles, Receipt, FileSignature, BookOpen, Download, FileText, CheckCircle2, Copy, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
@@ -50,6 +50,13 @@ const QUICK_ACTIONS = [
   { label: 'Analyze Client Chat', icon: Sparkles, prompt: "Please analyze these client conversation screenshots and extract all client requirements, product details, pricing discussed, delivery address, and any special requests." },
 ];
 
+const PROMPT_TEMPLATES = [
+  { label: 'Quote', text: 'Generate a quote from these images as downloadable pdf' },
+  { label: 'Proposal', text: 'Generate a proposal from these images as downloadable pdf' },
+  { label: 'Invoice', text: 'Generate an invoice from these images as downloadable pdf' },
+  { label: 'Brochure', text: 'Generate a brochure from these images as downloadable pdf' },
+];
+
 export default function AdminAssistant() {
   const { toast } = useToast();
   const [messages, setMessages] = useState([{ role: 'assistant', content: WELCOME }]);
@@ -57,6 +64,7 @@ export default function AdminAssistant() {
   const [loading, setLoading] = useState(false);
   const [images, setImages] = useState([]);
   const [uploading, setUploading] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState(null);
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -191,6 +199,15 @@ export default function AdminAssistant() {
     }
   };
 
+  const usePromptTemplate = (template) => {
+    setInput(template.text);
+    navigator.clipboard.writeText(template.text).then(() => {
+      setCopiedPrompt(template.label);
+      toast({ title: 'Prompt copied', description: 'Pasted into input — press Send when ready.' });
+      setTimeout(() => setCopiedPrompt(null), 2000);
+    });
+  };
+
   return (
     <div className="space-y-4">
       <AdminPageHeader
@@ -229,6 +246,27 @@ export default function AdminAssistant() {
               </button>
             );
           })}
+        </div>
+
+        {/* Copyable prompt templates */}
+        <div className="flex items-center gap-2 px-3 py-2 border-b-2 border-outback-charcoal/10 overflow-x-auto flex-nowrap bg-outback-concrete/50">
+          <span className="text-[10px] font-heading font-bold uppercase text-muted-foreground shrink-0 mr-1">Prompt Library:</span>
+          {PROMPT_TEMPLATES.map((tpl, i) => (
+            <button
+              key={i}
+              onClick={() => usePromptTemplate(tpl)}
+              className="shrink-0 group flex items-center gap-2 px-3 py-1.5 bg-white border border-outback-charcoal/15 hover:border-outback-red text-left transition-colors"
+              title="Click to copy and fill input"
+            >
+              <span className="text-[10px] font-heading font-bold uppercase tracking-wider text-outback-charcoal">{tpl.label}</span>
+              <span className="text-[11px] text-muted-foreground font-mono hidden sm:inline">{tpl.text}</span>
+              {copiedPrompt === tpl.label ? (
+                <Check className="w-3 h-3 text-green-600 shrink-0" />
+              ) : (
+                <Copy className="w-3 h-3 text-muted-foreground group-hover:text-outback-red shrink-0" />
+              )}
+            </button>
+          ))}
         </div>
 
         {/* Messages */}
