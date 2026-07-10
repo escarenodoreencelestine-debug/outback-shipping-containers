@@ -101,10 +101,10 @@ export async function generateQuoteFromExtracted(extracted) {
     unit_price: Number(i.unit_price) || 0,
   }));
 
-  if (items.length === 0 && extracted.product_name) {
+  if (items.length === 0) {
     items.push({
-      name: extracted.product_name,
-      description: '',
+      name: extracted.product_name || 'Custom Container Solution',
+      description: extracted.product_size || extracted.condition || '',
       qty: 1,
       unit_price: Number(extracted.total) || 0,
     });
@@ -138,7 +138,13 @@ export async function generateQuoteFromExtracted(extracted) {
     send_email: false,
   };
 
-  const res = await base44.functions.invoke('generateQuote', payload);
+  let res;
+  try {
+    res = await base44.functions.invoke('generateQuote', payload);
+  } catch (e) {
+    const detail = e.response?.data?.error || e.message;
+    throw new Error(`Quote generation failed: ${detail}`);
+  }
   const data = res.data || res;
   if (data.error) throw new Error(data.error);
 
@@ -189,7 +195,7 @@ export async function generateProposalFromExtracted(extracted) {
   }
 
   const data = {
-    client_name: extracted.client_name || '',
+    client_name: extracted.client_name || 'Valued Client',
     client_email: extracted.client_email || '',
     client_phone: extracted.client_phone || '',
     client_address: extracted.client_address || '',
@@ -207,11 +213,17 @@ export async function generateProposalFromExtracted(extracted) {
     project_summary: extracted.project_summary || extracted.notes || '',
   };
 
-  const res = await base44.functions.invoke('generateProposal', {
-    brand_key: brandKey,
-    data,
-    send_email: false,
-  });
+  let res;
+  try {
+    res = await base44.functions.invoke('generateProposal', {
+      brand_key: brandKey,
+      data,
+      send_email: false,
+    });
+  } catch (e) {
+    const detail = e.response?.data?.error || e.message;
+    throw new Error(`Proposal generation failed: ${detail}`);
+  }
   const result = res.data || res;
   if (result.error) throw new Error(result.error);
 
