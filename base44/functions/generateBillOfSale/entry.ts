@@ -247,8 +247,8 @@ function buildBillOfSalePDF(order, products, brandKey, company) {
     `Buyer acknowledges having had the opportunity to inspect the goods prior to purchase and accepts the condition as documented in the accompanying Inspection Report.`,
     `Risk of loss passes to the Buyer upon delivery to the agreed drop location. Title transfers upon full payment.`,
     `Sales tax is paid by the Seller (${companyName}); no additional tax is due at delivery.`,
-    `Delivery is coordinated by the Seller; the Buyer is responsible for site preparation per the Site Preparation Guide.`,
-    `Buyer is responsible for obtaining any required permits, zoning approvals, and utility connections.`,
+    `The Seller coordinates transportation, provides all required offloading equipment, unloads the unit, and positions it at the agreed accessible location. The Buyer is responsible for site preparation and ensuring adequate access for delivery vehicles per the Site Preparation Guide.`,
+    `Buyer is responsible for obtaining any required permits, zoning approvals, and ensuring utilities are available for final connection where necessary. The Seller handles offloading, placement, and installation according to the purchased product scope.`,
     `The Seller warrants that the goods conform to the specifications set forth in the Specification Sheet.`,
     `Any dispute arising from this sale shall be governed by the laws of the State of Texas.`,
   ], pager, brandKey);

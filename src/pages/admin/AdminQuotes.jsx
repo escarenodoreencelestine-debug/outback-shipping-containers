@@ -159,7 +159,7 @@ export default function AdminQuotes() {
       specifications: buildSpecs(product),
       included_items: [...(product.features || []), ...(modifications.alreadyIncluded || [])],
       key_benefits: product.applications || [],
-      not_included: ['Site-specific preparations (level foundation, utility connections)', 'Offloading equipment if required'],
+      not_included: ['Site-specific preparations (level foundation, drainage, access clearing)', 'Permits and zoning approvals', 'Utility connection infrastructure on-site'],
       image: product.images?.[0] || '',
       product_link: `${window.location.origin}/product/${product.id}`,
     }];

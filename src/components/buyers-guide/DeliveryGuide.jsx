@@ -13,7 +13,7 @@ const SITE_REQS = [
 
 const METHODS = [
   { name: 'Tilt-Bed Trailer', desc: 'Container slides off the tilted bed — no crane needed. Ideal for residential deliveries with level ground access.' },
-  { name: 'Flatbed + Crane', desc: 'Crane lifts the container onto your site. Required for uneven terrain, tight spaces, or elevated placement.' },
+  { name: 'Flatbed + Crane', desc: 'Outback Shipping Containers coordinates crane service to lift and place the container onto your site. Used for uneven terrain, tight spaces, or elevated placement.' },
   { name: 'Step-Deck Trailer', desc: 'Lowered deck for taller containers (high cube). Ensures clearance under bridges and overhead obstacles during transport.' },
 ];
 

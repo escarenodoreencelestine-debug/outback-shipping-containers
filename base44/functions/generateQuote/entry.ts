@@ -389,7 +389,7 @@ async function buildQuotePDF(data, aiContent) {
     'This quotation is valid for ' + validDays + ' days from the date of issue.',
     'Prices are quoted in USD and are subject to change after the validity period.',
     'Delivery timeline begins after payment confirmation and production scheduling.',
-    'Site preparation (foundation, utility connections, offloading equipment) is the responsibility of the buyer unless otherwise stated.',
+    'Delivery & Site Responsibilities: The customer is responsible for preparing the site, foundation, and ensuring adequate access for delivery vehicles. Outback Shipping Containers will coordinate transportation, provide the required offloading equipment, unload the unit, and position it at the agreed accessible location. Installation and setup services are provided according to the purchased product and project scope. Additional charges will only apply if extraordinary site conditions require specialized equipment or access beyond normal delivery requirements, and must be approved by the customer before delivery.',
     'Once approved, an official invoice will be issued with wire transfer instructions.',
     'Production and delivery slots are reserved only after invoice payment is confirmed.',
     (company.name || 'The Company') + ' reserves the right to modify specifications due to material availability or manufacturer updates.',
@@ -524,7 +524,7 @@ Generate the following content. Be persuasive, professional, and natural — nev
 2. product_narrative: A compelling 4-5 sentence description explaining why these products are perfect for the client. Go beyond specs — sell the lifestyle, durability, and value.
 3. financing_narrative: A natural 3-4 sentence explanation of financing options. Mention flexible plans are available. Be helpful, not salesy.
 4. closing_message: A 2-3 sentence professional closing encouraging next steps without being pushy. Mention that upon acceptance, an invoice will be issued and production scheduled.
-5. custom_notes: 2-3 intelligent project notes about delivery, site preparation, or location-specific considerations.`;
+5. custom_notes: 2-3 intelligent project notes about delivery, site preparation, or location-specific considerations. IMPORTANT POLICY: Never state that offloading equipment, cranes, forklifts, or unloading services are the customer's responsibility — Outback Shipping Containers provides and coordinates all offloading equipment and placement. The customer is only responsible for site preparation, adequate access, permits, and ensuring utilities are available for final connection.`;
     const aiSchema = {
       type: 'object',
       properties: {

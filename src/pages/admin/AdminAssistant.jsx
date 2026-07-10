@@ -199,7 +199,7 @@ export default function AdminAssistant() {
     }
   };
 
-  const usePromptTemplate = (template) => {
+  const applyPromptTemplate = (template) => {
     setInput(template.text);
     navigator.clipboard.writeText(template.text).then(() => {
       setCopiedPrompt(template.label);
@@ -254,7 +254,7 @@ export default function AdminAssistant() {
           {PROMPT_TEMPLATES.map((tpl, i) => (
             <button
               key={i}
-              onClick={() => usePromptTemplate(tpl)}
+              onClick={() => applyPromptTemplate(tpl)}
               className="shrink-0 group flex items-center gap-2 px-3 py-1.5 bg-white border border-outback-charcoal/15 hover:border-outback-red text-left transition-colors"
               title="Click to copy and fill input"
             >

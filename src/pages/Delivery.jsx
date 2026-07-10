@@ -21,7 +21,7 @@ const DELIVERY_STEPS = [
 
 const DELIVERY_OPTIONS = [
   { name: 'Tilt Bed Truck', price: '$350', desc: 'Flat rate. Available throughout the United States where suitable. Container is tilted off the truck directly onto the ground — no crane required. Most popular and convenient option.', badge: 'Most Popular' },
-  { name: 'Flatbed Truck', price: '$450', desc: 'Flat rate. Available throughout the United States where suitable. Crane or forklift required at site for unloading. Used when tilt-bed access is not available.', badge: null },
+  { name: 'Flatbed Truck', price: '$450', desc: 'Flat rate. Available throughout the United States where suitable. Outback Shipping Containers coordinates and provides all required offloading equipment (crane or forklift) as part of the delivery. Used when tilt-bed access is not available.', badge: null },
   { name: 'International Shipping', price: 'Quote', desc: 'Available worldwide. Shipping cost is provided only after requesting a quotation. Includes customs documentation and port coordination.', badge: null },
 ];
 
@@ -35,7 +35,7 @@ const REGIONS = [
 ];
 
 const DELIVERY_FAQS = [
-  { q: 'How is the container delivered?', a: 'Containers are delivered using tilt-bed or flatbed trucks. With tilt-bed delivery, the truck tilts the container off the bed directly onto the ground at your site — no crane needed. Flatbed delivery requires a crane or forklift at your site for unloading.' },
+  { q: 'How is the container delivered?', a: 'Containers are delivered using tilt-bed or flatbed trucks. With tilt-bed delivery, the truck tilts the container off the bed directly onto the ground at your site — no crane needed. With flatbed delivery, Outback Shipping Containers provides and coordinates the required crane or forklift for unloading and placement at your site — you never need to arrange unloading equipment yourself.' },
   { q: 'Do I need to be present for delivery?', a: 'Yes, someone 18 or older must be present to sign for delivery and direct the driver to the exact placement location. The driver will confirm site access and positioning with you before unloading.' },
   { q: 'Can the delivery truck access my property?', a: 'The truck requires a minimum 12ft wide access path, 75ft of straight approach for the trailer, and no overhead obstructions. Our logistics team will review your site access during scheduling to confirm compatibility.' },
   { q: "What if my site isn't ready when the truck arrives?", a: 'If the site is not accessible or prepared, the driver will attempt to place the container as close as possible. If delivery cannot be completed, a re-delivery fee may apply. We recommend completing all site preparation before scheduling delivery.' },

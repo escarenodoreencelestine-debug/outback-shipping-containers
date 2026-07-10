@@ -26,7 +26,7 @@ export default function DeliveryTab({ product }) {
               <Truck className="w-5 h-5 text-outback-red" />
               <span className="font-heading font-bold text-sm text-outback-charcoal">Flatbed Truck — $450</span>
             </div>
-            <p className="text-sm text-muted-foreground leading-relaxed">Flatbed delivery — a crane or forklift is required at the site to unload and place the container. Ideal for commercial and industrial sites.</p>
+            <p className="text-sm text-muted-foreground leading-relaxed">Flatbed delivery — Outback Shipping Containers coordinates and provides the required crane or forklift to unload and place the container at your site. Ideal for commercial and industrial sites.</p>
           </div>
         </div>
       </div>

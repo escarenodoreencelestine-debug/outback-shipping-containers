@@ -447,7 +447,7 @@ function buildProposalPDF({ data, company, brandKey, proposalNumber, aiContent }
 
   // Terms
   y = sectionTitle(doc, y, 'TERMS & CONDITIONS', brandKey);
-  y = paragraph(doc, y, 'This proposal is valid for 30 days from the date issued. Pricing is subject to change after the validity period. A formal invoice will be issued upon proposal acceptance. Production lead times will be confirmed at the time of order. All products carry a manufacturer warranty as specified in the final invoice. ' + (company.company_name || 'The Company') + ' reserves the right to adjust specifications based on material availability and engineering requirements.', pager);
+  y = paragraph(doc, y, 'This proposal is valid for 30 days from the date issued. Pricing is subject to change after the validity period. A formal invoice will be issued upon proposal acceptance. Production lead times will be confirmed at the time of order. All products carry a manufacturer warranty as specified in the final invoice. Delivery & Site Responsibilities: The customer is responsible for preparing the site, foundation, and ensuring adequate access for delivery vehicles. ' + (company.company_name || 'The Company') + ' will coordinate transportation, provide the required offloading equipment, unload the unit, and position it at the agreed accessible location. Installation and setup services are provided according to the purchased product and project scope. Additional charges apply only if extraordinary site conditions require specialized equipment beyond normal delivery requirements, and must be approved by the customer before delivery. ' + (company.company_name || 'The Company') + ' reserves the right to adjust specifications based on material availability and engineering requirements.', pager);
   y += 4;
 
   // Signature block
@@ -569,7 +569,7 @@ Generate the following content for a premium construction proposal. Be persuasiv
 
 1. executive_summary: A 3-4 sentence project overview framing the proposal as a premium solution tailored to the client's needs.
 2. model_suitability: A 4-5 sentence explanation of why this specific model/product is the right choice. Reference the product name, size, and key features. Explain practical benefits.
-3. installation_process: A 4-5 sentence narrative describing the delivery and installation process. Mention tilt-bed delivery, site preparation requirements, and how the unit is placed.
+3. installation_process: A 4-5 sentence narrative describing the delivery and installation process. Mention that Outback Shipping Containers coordinates transportation, provides all required offloading equipment, unloads the unit, and positions it at the agreed accessible location. Note that the customer is responsible for site preparation and adequate access. For container homes and modular buildings, mention that assembly and installation are handled according to the purchased package.
 4. manufacturing_timeline: A 3-4 sentence description of the manufacturing/fabrication timeline. Mention quality control, customization, and estimated production duration.
 5. permit_and_engineering: A 3-4 sentence description of the engineering documents and permit documentation included. Mention blueprints, floor plans, structural drawings, and permit-ready packages.
 6. utility_planning: A 3-4 sentence description of utility planning considerations. Mention electrical, plumbing, and HVAC connections.
