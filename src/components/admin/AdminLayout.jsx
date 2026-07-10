@@ -18,6 +18,7 @@ const NAV = [
   { label: 'Finder Leads', path: '/admin/finder-leads', icon: Search },
   { label: 'Quote Generator', path: '/admin/quotes', icon: Receipt },
   { label: 'Brochure Generator', path: '/admin/brochures', icon: BookOpen },
+  { label: 'Invoice Generator', path: '/admin/invoices', icon: Receipt },
   { label: 'Company Profiles', path: '/admin/company-profiles', icon: Building2 },
 ];
 
