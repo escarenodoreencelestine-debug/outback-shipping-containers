@@ -39,12 +39,16 @@ const getAppParams = () => {
 		storage.removeItem('base44_access_token');
 		storage.removeItem('token');
 	}
+	// Fallbacks keep Vercel/static hosts working when Vite env vars are not injected.
+	// App id matches base44/.app.jsonc (also embedded in public media URLs).
+	const defaultAppId = import.meta.env.VITE_BASE44_APP_ID || '6a4f6e9d6f3fbfde34975c08';
+	const defaultAppBaseUrl = import.meta.env.VITE_BASE44_APP_BASE_URL || (!isNode ? window.location.origin : undefined);
 	return {
-		appId: getAppParamValue("app_id", { defaultValue: import.meta.env.VITE_BASE44_APP_ID }),
+		appId: getAppParamValue("app_id", { defaultValue: defaultAppId }),
 		token: getAppParamValue("access_token", { removeFromUrl: true }),
-		fromUrl: getAppParamValue("from_url", { defaultValue: window.location.href }),
+		fromUrl: getAppParamValue("from_url", { defaultValue: !isNode ? window.location.href : undefined }),
 		functionsVersion: getAppParamValue("functions_version", { defaultValue: import.meta.env.VITE_BASE44_FUNCTIONS_VERSION }),
-		appBaseUrl: getAppParamValue("app_base_url", { defaultValue: import.meta.env.VITE_BASE44_APP_BASE_URL }),
+		appBaseUrl: getAppParamValue("app_base_url", { defaultValue: defaultAppBaseUrl }),
 	}
 }
 
